@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using ManageD.Api.Common;
 using ManageD.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,10 @@ namespace ManageD.Api.Controllers;
 
 public abstract class ApiControllerBase : ControllerBase
 {
+    // The user the session cookie belongs to, or null when the request isn't logged in.
+    protected Guid? CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
+
     protected IActionResult ToActionResult<T>(Result<T> result)
     {
         return result.Status switch
