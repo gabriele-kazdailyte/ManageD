@@ -1,4 +1,4 @@
-import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
+import { createContext, useContext } from 'react'
 import type { User } from '../api/users'
 
 export type UserIdentity = {
@@ -8,52 +8,23 @@ export type UserIdentity = {
 }
 
 type UserContextValue = {
-  identity: UserIdentity | null
-  setIdentity: Dispatch<SetStateAction<UserIdentity | null>>
+  identity: UserIdentity
   logout: () => void
 }
 
-const STORAGE_KEY = 'manageD.identity'
+// Where earlier versions saved the logged-in user. The server's session cookie replaced it.
+const LEGACY_STORAGE_KEY = 'manageD.identity'
 
 export const UserContext = createContext<UserContextValue | undefined>(undefined)
 
-export function readStoredIdentity(): UserIdentity | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-
-  const storedIdentity = window.localStorage.getItem(STORAGE_KEY)
-  if (!storedIdentity) {
-    return null
-  }
-
+// Deletes what earlier versions saved, so the old user doesn't linger in the browser. Storage can be blocked
+// (private windows, strict settings); there's nothing to clean up then.
+export function forgetSavedIdentity() {
   try {
-    const parsedIdentity = JSON.parse(storedIdentity) as Partial<UserIdentity>
-
-    // Identities saved before login existed have no username. Their accounts have no password, so they
-    // can't log in again: drop them and show the login screen.
-    if (!parsedIdentity.userId || !parsedIdentity.username || !parsedIdentity.displayName) {
-      window.localStorage.removeItem(STORAGE_KEY)
-      return null
-    }
-
-    return {
-      userId: parsedIdentity.userId,
-      username: parsedIdentity.username,
-      displayName: parsedIdentity.displayName,
-    }
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY)
   } catch {
-    window.localStorage.removeItem(STORAGE_KEY)
-    return null
+    // Ignore: no access to storage means nothing was saved there either.
   }
-}
-
-export function persistIdentity(identity: UserIdentity) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(identity))
-}
-
-export function clearStoredIdentity() {
-  window.localStorage.removeItem(STORAGE_KEY)
 }
 
 // The server calls it `id`; the rest of the app has always called it `userId`.
@@ -61,12 +32,12 @@ export function toIdentity(user: User): UserIdentity {
   return { userId: user.id, username: user.username, displayName: user.displayName }
 }
 
-export function useUser(): Omit<UserContextValue, 'identity'> & { identity: UserIdentity } {
+export function useUser(): UserContextValue {
   const context = useContext(UserContext)
 
-  if (!context || !context.identity) {
-    throw new Error('useUser must be used within an authenticated UserContext provider.')
+  if (!context) {
+    throw new Error('useUser must be used within a logged-in UserContext provider.')
   }
 
-  return { ...context, identity: context.identity }
+  return context
 }
