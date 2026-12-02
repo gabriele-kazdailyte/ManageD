@@ -1,7 +1,7 @@
 @ManageD_Api_HostAddress = http://localhost:5093
 @userId = 00000000-0000-0000-0000-000000000000
 # A second user (create one with "Register user"), to add to the workspace that @userId created.
-@memberUserId = 00000000-0000-0000-0000-000000000000
+@memberUsername = bob
 @workspaceId = 00000000-0000-0000-0000-000000000000
 @assetId = 00000000-0000-0000-0000-000000000000
 
@@ -33,6 +33,13 @@ Content-Type: application/json
   "password": "not the password"
 }
 
+### Who am I (200 after logging in or registering; 401 without the session cookie)
+# Needs a client that keeps cookies between requests, like VS Code's REST Client does by default.
+GET {{ManageD_Api_HostAddress}}/api/users/me
+
+### Log out (204, also when not logged in)
+POST {{ManageD_Api_HostAddress}}/api/users/logout
+
 ### Get user
 GET {{ManageD_Api_HostAddress}}/api/users/{{userId}}
 
@@ -51,20 +58,20 @@ GET {{ManageD_Api_HostAddress}}/api/workspaces?userId={{userId}}
 ### List workspace members
 GET {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}/members
 
-### Add member to workspace (201 when added, 200 when already a member)
+### Add member to workspace by username (201 when added, 200 when already a member; capitals don't matter)
 POST {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}/members
 Content-Type: application/json
 
 {
-  "userId": "{{memberUserId}}"
+  "username": "{{memberUsername}}"
 }
 
-### Add unknown user to workspace (expect 404 with "No user with that ID exists.")
+### Add unknown user to workspace (expect 404 with "No user with that username exists.")
 POST {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}/members
 Content-Type: application/json
 
 {
-  "userId": "00000000-0000-0000-0000-000000000000"
+  "username": "nobody_has_this_name"
 }
 
 ### Add member to unknown workspace (expect 404 with "Workspace not found.")
@@ -72,7 +79,7 @@ POST {{ManageD_Api_HostAddress}}/api/workspaces/00000000-0000-0000-0000-00000000
 Content-Type: application/json
 
 {
-  "userId": "{{memberUserId}}"
+  "username": "{{memberUsername}}"
 }
 
 ### Delete workspace

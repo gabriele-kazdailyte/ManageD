@@ -72,9 +72,11 @@ There is no revision field. Concurrent changes are merged by delta, see Concurre
 
 | Endpoint | Description |
 |---|---|
-| `POST /api/users` | Registers a user from a username, password and display name. Returns the user, or `409` if the username is taken. |
-| `POST /api/users/login` | Checks a username and password. Returns the user, or `401`. |
-| `GET /api/users/{id}` | Returns a user's username and display name. |
+| `POST /api/users` | Registers a user from a username, password and display name, and starts a session. Returns the user, or `409` if the username is taken. |
+| `POST /api/users/login` | Checks a username and password and starts a session. Returns the user, or `401`. |
+| `POST /api/users/logout` | Ends the session. Always `204`. |
+| `GET /api/users/me` | Returns the user of the current session, or `401`. |
+| `GET /api/users/{id}` | Returns a user's username and display name. `id` must be a uuid. |
 
 #### Passwords
 
@@ -84,7 +86,18 @@ There is no revision field. Concurrent changes are merged by delta, see Concurre
 - **Input limits:** passwords are capped at 128 characters so nobody can make the server hash a huge input. Usernames are ASCII only, so look-alike letters can't imitate someone else's name.
 - **Race on register:** two registrations of the same username at the same moment are caught by the unique index, and the second one gets a `409`, not a `500`.
 
-**What passwords don't protect yet:** the server keeps no session or token, so after login the client still sends its own `userId` to the workspace endpoints and the hub, and the server trusts it. The password stops someone using the login screen as another user; it doesn't stop a crafted request naming another user's id. Closing that needs real auth (a session cookie or token checked on every request), which stays deferred.
+#### Sessions
+
+ASP.NET Core cookie authentication, set up in `SessionCookie`.
+
+- **Signing in:** login and register call `SignInAsync` with one claim, `NameIdentifier` = the user's id. Names aren't put in the cookie, so a renamed user never carries a stale one; they're read from the database.
+- **The cookie:** `manageD.session`, encrypted and signed with ASP.NET Core Data Protection, so a client can't read it or change the id inside. `HttpOnly` keeps it away from page scripts, `SameSite=Strict` stops other sites from making the browser send it (CSRF), and it's marked `Secure` when the request came over https. It's persistent, lasts 7 days and slides: using the app renews it.
+- **401, not a redirect:** cookie auth normally redirects to a login page; `SessionCookie` answers `401`/`403` instead, as an API should.
+- **Reading the user:** controllers use `ApiControllerBase.CurrentUserId`, which is null without a session.
+- **Same site only:** the frontend talks to the API through the Vite proxy, so the cookie never has to cross sites.
+- **Known limit:** the session isn't stored on the server. Logging out deletes the browser's cookie, but a copy taken before that keeps working until it expires. Revoking sessions would need them stored in the database.
+
+**Not enforced yet:** only `GET /api/users/me` requires a session. The workspace endpoints and the hub still take a `userId` from the client and trust it, so a crafted request can still name another user's id. The next step is to require a session everywhere, take the user from `CurrentUserId` and the hub's `Context.UserIdentifier`, and check workspace membership on every workspace endpoint.
 
 ### WorkspacesController — `/api/workspaces`
 
@@ -246,7 +259,7 @@ Context + `useReducer`, scoped to the workspace canvas (the one screen with real
 
 ## Frontend Flow
 
-1. On boot, load the saved user from localStorage. If there is none, show the login screen: log in with `POST /api/users/login` or create an account with `POST /api/users`. Logging out clears the saved user and returns to the login screen.
+1. On boot, load the saved user from localStorage. If there is none, show the login screen: log in with `POST /api/users/login` or create an account with `POST /api/users`. Logging out clears the saved user and returns to the login screen. (The server now also sets a session cookie; the frontend moves to `GET /api/users/me` and `POST /api/users/logout` next.)
 2. `/` lists the user's workspaces (`GET /api/workspaces?userId=`); creating one calls `POST /api/workspaces` and navigates into it.
 3. `/workspaces/:workspaceId` is the canvas. Opening it connects to the hub and calls `JoinWorkspace`, whose response replaces state entirely. This runs on every connect, including reconnects after a dropped connection, so the client never resumes from state that might have missed edits made while it was offline. Events that arrive while the join is in flight are buffered and applied after the response, since the response may be older than they are.
 4. Creating an asset (optionally from a preset) and deleting one happen on the canvas through the hub (`CreateAsset`, `DeleteAsset`). The preset list for the picker comes from `GET /api/assets/presets`; the chosen name goes in `CreateAsset`.
