@@ -13,6 +13,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const copyButtonRef = useRef<HTMLButtonElement>(null)
 
   const initial = identity.displayName.trim().charAt(0).toUpperCase() || 'U'
 
@@ -21,6 +22,9 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
     if (!isOpen) {
       return
     }
+
+    // Move focus into the popup, so keyboard and screen reader users start inside what just opened.
+    copyButtonRef.current?.focus()
 
     const handlePointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
@@ -80,7 +84,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
           <div className="profile-menu__section">
             <span className="profile-menu__label">Your user ID</span>
             <code className="profile-menu__id">{identity.userId}</code>
-            <button type="button" className="profile-menu__copy" onClick={handleCopyId}>
+            <button ref={copyButtonRef} type="button" className="profile-menu__copy" onClick={handleCopyId}>
               {copyState === 'copied' ? 'Copied!' : 'Copy ID'}
             </button>
             <p className="profile-menu__hint">
