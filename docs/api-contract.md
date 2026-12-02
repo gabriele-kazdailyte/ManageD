@@ -6,9 +6,15 @@ Types: `uuid` = string, `datetime` = ISO 8601 string, UTC, `templateType` = enum
 
 ## REST
 
+### Sessions
+
+Logging in or registering sets a `manageD.session` cookie. The browser sends it with every request by itself, so the frontend never handles it: the cookie is `HttpOnly` (page scripts can't read it) and `SameSite=Strict` (it isn't sent on requests that start on another site). It lasts 7 days, renewed while the app is used, and survives closing the browser. It holds only the user ID, encrypted and signed by the server, so it can't be read or edited.
+
+**Not enforced yet:** only `GET /api/users/me` requires the cookie. The other endpoints and the hub still take a `userId` from the client, as described below. Requiring a session everywhere is the next backend change.
+
 ### `POST /api/users`
 
-Registers a user.
+Registers a user and logs them in (sets the session cookie).
 
 Request:
 ```json
@@ -26,6 +32,8 @@ A taken username is a `409` with `detail` `"That username is already taken."`. T
 
 ### `POST /api/users/login`
 
+Logs in: on success, sets the session cookie.
+
 Request:
 ```json
 { "username": "string", "password": "string" }
@@ -36,11 +44,25 @@ Response `200`:
 ```json
 { "id": "uuid", "username": "string", "displayName": "string" }
 ```
-A wrong password and an unknown username both give the same `401` with `detail` `"Wrong username or password."`, so the reply never reveals which usernames exist. Too many attempts from one address is a `429`.
+A wrong password and an unknown username both give the same `401` with `detail` `"Wrong username or password."`, so the reply never reveals which usernames exist, and no cookie is set. Too many attempts from one address is a `429`.
 
-There is no logout endpoint: the server keeps no session, so logging out is the client forgetting the user.
+### `POST /api/users/logout`
+
+Clears the session cookie. No request body. Response `204`, also when there was no session, so logging out twice isn't an error.
+
+### `GET /api/users/me`
+
+Returns the logged-in user. The frontend calls it on startup to find out whether it has a session.
+
+Response `200`:
+```json
+{ "id": "uuid", "username": "string", "displayName": "string" }
+```
+No valid session is a `401` with an empty body. If the session's user has been deleted, it's also a `401`, and the cookie is cleared.
 
 ### `GET /api/users/{id}`
+
+`id` must be a uuid; anything else is a `404`.
 
 Response `200`:
 ```json
@@ -120,6 +142,7 @@ Assets themselves are created, read and deleted through the hub, see below.
 - Validation failure (e.g. empty `name` or `displayName`, a username with a space, a short password): `400`, framework-default `application/problem+json` body.
 - Taken username on register: `409`, `application/problem+json` body with a `detail` message.
 - Failed login: `401`, `application/problem+json` body with a `detail` message.
+- Missing or invalid session (`GET /api/users/me`): `401`, empty body.
 - Rate limit: register and login are limited per IP address (by default 10 registers and 5 logins a minute, set under `RateLimits` in appsettings). Going over gives a `429` with an empty body.
 - Missing workspace/user: `404`, empty body. The exception is `POST /api/workspaces/{id}/members`, where either the workspace or the user can be missing: its `404` has an `application/problem+json` body whose `detail` says which one.
 

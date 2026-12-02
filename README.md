@@ -57,7 +57,7 @@ Building on the stable core: live collaboration, richer cards, and a real board.
 - **Selection**: Shift-drag on the background to select several cards, or Shift/Ctrl-click to add one. Selected cards move together. With one card selected, Delete or Backspace opens the delete confirmation.
 
 **Accounts & members**
-- **Accounts**: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored only as salted hashes, and login and sign-up are rate limited. The profile button at the bottom of the sidebar shows display name, `@username` and user ID (with a *Copy ID* button), and has *Log out*.
+- **Accounts** *(in progress)*: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored as salted hashes, and login and sign-up are rate limited. The profile button at the bottom of the sidebar shows display name, `@username` and user ID (with a *Copy ID* button), and has *Log out*. **Requests after login aren't authenticated yet:** the server still trusts the user ID the browser sends. Logging in now also starts a server-side session cookie, and requiring it on every request is the next step.
 - **Add members by username**: in a workspace's *Members* panel, type a teammate's username to add them, capitals don't matter. No more copying user IDs around.
 
 **Not in Beta** (moved to the Final version): recurring tasks, an activity feed / audit log, showing *where* in the sheet other people are working, and a background service that changes task statuses by itself. For now, whether an item is overdue is worked out when it is shown.
