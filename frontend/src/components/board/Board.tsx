@@ -30,6 +30,7 @@ import {
 } from './boardModel'
 import NoteNode from './NoteNode'
 import TodoNode from './TodoNode'
+import FlowChartNode from './FlowChartNode'
 import { loadViewport, saveViewport } from './boardViewport'
 import { MAX_ZOOM, MIN_ZOOM } from './boardCamera'
 import { useBoardCamera } from './useBoardCamera'
@@ -52,7 +53,7 @@ type BoardProps = {
 const handleDragOver = (event: React.DragEvent<HTMLElement>) => event.preventDefault()
 
 // Defined outside the component so React Flow always sees the same object.
-const nodeTypes: NodeTypes = { todo: TodoNode, note: NoteNode }
+const nodeTypes: NodeTypes = { todo: TodoNode, note: NoteNode, flowChart: FlowChartNode }
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control']
 const DELETE_KEYS = ['Delete', 'Backspace']
 

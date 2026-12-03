@@ -428,6 +428,37 @@ public class DeltaApplierTests
     }
 
     [Fact]
+    public void Flow_chart_content_is_applied_and_reported()
+    {
+        var asset = new Asset { Id = Guid.NewGuid(), TemplateType = TemplateType.FlowChart };
+        const string content = """{"shapes":[],"lines":[]}""";
+
+        var applied = DeltaApplier.Apply(asset, new AssetDelta(null, null, null, NoteContent: content));
+
+        Assert.Equal(content, asset.NoteContent);
+        Assert.Equal(content, applied.NoteContent);
+    }
+
+    [Fact]
+    public void Flow_chart_content_uses_its_larger_limit()
+    {
+        var asset = new Asset { Id = Guid.NewGuid(), TemplateType = TemplateType.FlowChart };
+        var content = new string('x', DeltaApplier.MaxFlowChartContentLength + 1);
+
+        Assert.Throws<InvalidDeltaException>(() =>
+            DeltaApplier.Apply(asset, new AssetDelta(null, null, null, NoteContent: content)));
+    }
+
+    [Fact]
+    public void Items_cannot_be_added_to_a_flow_chart()
+    {
+        var asset = new Asset { Id = Guid.NewGuid(), TemplateType = TemplateType.FlowChart };
+        var delta = new AssetDelta([new TodoItemDto(Guid.NewGuid(), "item", false, 0)], null, null);
+
+        Assert.Throws<InvalidDeltaException>(() => DeltaApplier.Apply(asset, delta));
+    }
+
+    [Fact]
     public void Empty_note_content_clears_the_note()
     {
         var asset = new Asset

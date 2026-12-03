@@ -9,6 +9,7 @@ type ToolbarProps = {
   selectedPreset: string | null
   onPresetChange: (presetName: string | null) => void
   onCreateNote: () => void
+  onCreateFlowChart: () => void
 }
 
 function Toolbar({
@@ -17,6 +18,7 @@ function Toolbar({
   selectedPreset,
   onPresetChange,
   onCreateNote,
+  onCreateFlowChart,
 }: ToolbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const blockRef = useRef<HTMLDivElement>(null)
@@ -82,6 +84,7 @@ function Toolbar({
           ) : null}
         </div>
         <TodoList label="Sticky Note" type="application/sticky-note" onClick={onCreateNote} />
+        <TodoList label="Flow Chart" type="application/flow-chart" onClick={onCreateFlowChart} />
       </div>
     </div>
   )

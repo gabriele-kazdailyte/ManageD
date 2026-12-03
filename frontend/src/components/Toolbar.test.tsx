@@ -12,6 +12,7 @@ const presets: PresetInfo[] = [
 function setup(props: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
   const onPresetChange = vi.fn()
   const onCreateNote = vi.fn()
+  const onCreateFlowChart = vi.fn()
   const user = userEvent.setup()
   render(
     <Toolbar
@@ -19,10 +20,11 @@ function setup(props: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
       selectedPreset={null}
       onPresetChange={onPresetChange}
       onCreateNote={onCreateNote}
+      onCreateFlowChart={onCreateFlowChart}
       {...props}
     />,
   )
-  return { onPresetChange, onCreateNote, user }
+  return { onPresetChange, onCreateNote, onCreateFlowChart, user }
 }
 
 const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List block' })
@@ -30,11 +32,12 @@ const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List 
 afterEach(cleanup)
 
 describe('Toolbar', () => {
-  it('shows a todo list block and a sticky note block', () => {
+  it('shows todo list, sticky note, and flow chart blocks', () => {
     setup()
 
     expect(todoBlock()).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Draggable Sticky Note block' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Draggable Flow Chart block' })).toBeTruthy()
   })
 
   it('uses the label it is given for the list block', () => {
@@ -163,5 +166,25 @@ describe('Toolbar', () => {
     fireEvent(block, event)
 
     expect(dataTransfer.setData).toHaveBeenCalledWith('application/sticky-note', 'Sticky Note')
+  })
+
+  it('creates a flow chart when its block is clicked', async () => {
+    const { user, onCreateFlowChart } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Draggable Flow Chart block' }))
+
+    expect(onCreateFlowChart).toHaveBeenCalledTimes(1)
+  })
+
+  it('drags the flow chart block as a flow chart', () => {
+    setup()
+    const block = screen.getByRole('button', { name: 'Draggable Flow Chart block' })
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+
+    const event = createEvent.dragStart(block)
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    fireEvent(block, event)
+
+    expect(dataTransfer.setData).toHaveBeenCalledWith('application/flow-chart', 'Flow Chart')
   })
 })
