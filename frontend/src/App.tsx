@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Route, Routes, useNavigate } from 'react-router-dom'
+import DelayedLoading from './components/DelayedLoading'
 import Layout from './components/Layout'
 import { getMe, logout as endSession } from './api/users'
 import { UserContext, forgetSavedIdentity, toIdentity, type UserIdentity } from './context/UserContext'
@@ -66,9 +67,9 @@ function App() {
     navigate('/', { replace: true })
   }, [navigate])
 
-  // Blank rather than the login form, so someone who is already logged in doesn't see it flash.
+  // Not the login form, so someone who is already logged in doesn't see it flash.
   if (session.status === 'loading') {
-    return null
+    return <DelayedLoading />
   }
 
   if (session.status === 'unreachable') {

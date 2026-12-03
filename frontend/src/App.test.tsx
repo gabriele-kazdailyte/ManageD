@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -148,3 +148,21 @@ describe('logging in and out', () => {
   })
 })
 
+describe('a slow server', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows nothing at first, then "Loading…" after a second', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockReturnValue(new Promise<Response>(() => {}))
+
+    renderApp()
+
+    expect(screen.queryByRole('status')).toBeNull()
+
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+
+    expect(screen.getByRole('status').textContent).toBe('Loading…')
+  })
+})
