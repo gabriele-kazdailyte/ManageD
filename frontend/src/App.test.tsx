@@ -135,13 +135,16 @@ describe('logging in and out', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/users/logout', { method: 'POST' })
   })
 
-  it('log out still logs out on screen when the server is down', async () => {
+  it('stays logged in and says so when the server cannot end the session', async () => {
     serve({ ...loggedIn, 'POST /api/users/logout': unreachable })
     const user = renderApp()
 
     await user.click(await profileButton())
     await user.click(screen.getByRole('button', { name: 'Log out' }))
 
-    expect(await loginHeading()).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't log out")
+    expect(screen.queryByRole('heading', { name: 'Log in to ManageD' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy()
   })
 })
+

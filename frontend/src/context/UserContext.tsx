@@ -9,7 +9,8 @@ export type UserIdentity = {
 
 type UserContextValue = {
   identity: UserIdentity
-  logout: () => void
+  // Rejects when the server couldn't end the session; the user is still logged in then.
+  logout: () => Promise<void>
 }
 
 // Where earlier versions saved the logged-in user. The server's session cookie replaced it.

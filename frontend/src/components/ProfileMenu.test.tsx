@@ -6,8 +6,7 @@ import ProfileMenu from './ProfileMenu'
 
 const identity = { userId: 'user-1', username: 'alice', displayName: 'Alice Doe' }
 
-function setup(compact = false) {
-  const logout = vi.fn()
+function setup(compact = false, logout = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)) {
   const user = userEvent.setup()
   render(
     <UserContext.Provider value={{ identity, logout }}>
@@ -60,6 +59,44 @@ describe('ProfileMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Log out' }))
 
     expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('Log out shows that it is working and cannot be clicked twice', async () => {
+    const { user } = setup(false, vi.fn(() => new Promise<void>(() => {})))
+
+    await user.click(screen.getByRole('button', { name: 'Alice Doe' }))
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+    const button = screen.getByRole('button', { name: 'Logging out…' }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+  })
+
+  it('a failed log out says the user is still logged in and lets them try again', async () => {
+    const logout = vi.fn<() => Promise<void>>().mockRejectedValue(new Error('Failed to fetch'))
+    const { user } = setup(false, logout)
+
+    await user.click(screen.getByRole('button', { name: 'Alice Doe' }))
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain("you're still logged in")
+    const button = screen.getByRole('button', { name: 'Log out' }) as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+
+    await user.click(button)
+    expect(logout).toHaveBeenCalledTimes(2)
+  })
+
+  it('reopening the menu clears an old log out failure', async () => {
+    const { user } = setup(false, vi.fn<() => Promise<void>>().mockRejectedValue(new Error('Failed to fetch')))
+    const profile = screen.getByRole('button', { name: 'Alice Doe' })
+
+    await user.click(profile)
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByRole('alert')
+    await user.keyboard('{Escape}')
+    await user.click(profile)
+
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('the compact button names the user for screen readers', () => {

@@ -56,13 +56,10 @@ function App() {
     setSession({ status: 'loggedIn', identity })
   }, [])
 
+  // Throws when the server couldn't end the session. The user then stays logged in on screen too: showing the
+  // login form while the cookie still works would let the next person on a shared computer reload into the account.
   const logout = useCallback(async () => {
-    try {
-      await endSession()
-    } catch {
-      // The server couldn't be reached, so its cookie may still be there and a reload would log back in.
-      // Logging out on screen anyway is still what the user asked for.
-    }
+    await endSession()
 
     setSession({ status: 'loggedOut' })
     // Back to "/", so whoever logs in next doesn't land on a workspace they may not belong to.
