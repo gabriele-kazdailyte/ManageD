@@ -21,6 +21,8 @@ builder.Services.AddControllers()
 
 builder.Services.AddDbContext<ManageDDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ManageDDbContext>("database");
 
 builder.Services.AddScoped<IAssetStore, EfAssetStore>();
 builder.Services.AddScoped<IAssetService, AssetService>();
@@ -65,6 +67,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+app.MapHealthChecks("/health");
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
 
