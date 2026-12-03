@@ -165,9 +165,20 @@
   cursor: pointer;
 }
 
-.profile-menu__logout:hover {
+.profile-menu__logout:hover:not(:disabled) {
   background: var(--danger-bg);
   border-color: var(--danger);
+}
+
+.profile-menu__logout:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.profile-menu__error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: 0.75rem;
 }
 
 .profile-menu__copy:focus-visible,
