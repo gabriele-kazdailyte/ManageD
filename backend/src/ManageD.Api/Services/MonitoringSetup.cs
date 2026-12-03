@@ -13,7 +13,8 @@ public static class MonitoringSetup
             .ConfigureResource(resource => resource.AddService("ManageD.Api"))
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
-                .AddRuntimeInstrumentation())
+                .AddRuntimeInstrumentation()
+                .AddMeter(AppMetrics.MeterName))
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation());
 

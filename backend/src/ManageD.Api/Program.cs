@@ -23,6 +23,7 @@ builder.Services.AddDbContext<ManageDDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ManageDDbContext>("database");
+builder.Services.AddSingleton<AppMetrics>();
 builder.Services.AddMonitoring(builder.Configuration);
 
 builder.Services.AddScoped<IAssetStore, EfAssetStore>();
