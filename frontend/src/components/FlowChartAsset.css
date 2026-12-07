@@ -153,8 +153,19 @@
 
 .flow-editor__shape text {
   fill: var(--text-h);
-  font-size: 16px;
   pointer-events: none;
+}
+
+.flow-editor__resize-handle {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+  cursor: nwse-resize;
+}
+
+.flow-editor__resize-handle:focus {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
 }
 
 .flow-editor__line {

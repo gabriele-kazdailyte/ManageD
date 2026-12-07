@@ -4,7 +4,7 @@ import type { AssetDelta, AssetSnapshot } from '../api/assets'
 import './FlowChartAsset.css'
 
 type ShapeType = 'rectangle' | 'oval' | 'rhombus' | 'triangle'
-type DiagramShape = { id: string; type: ShapeType; text: string; x: number; y: number }
+type DiagramShape = { id: string; type: ShapeType; text: string; x: number; y: number; width?: number; height?: number }
 type DiagramLine = {
   id: string
   from: string
@@ -25,6 +25,8 @@ type FlowChartAssetProps = {
 const EMPTY_DIAGRAM: Diagram = { shapes: [], lines: [] }
 const CANVAS_WIDTH = 1200
 const CANVAS_HEIGHT = 720
+const MIN_SHAPE_WIDTH = 80
+const MIN_SHAPE_HEIGHT = 50
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`
 
 function parseDiagram(content: string): Diagram {
@@ -93,6 +95,14 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
   const [connectMode, setConnectMode] = useState(false)
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
   const dragRef = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
+  const resizeRef = useRef<{
+    id: string
+    pointerId: number
+    startX: number
+    startY: number
+    width: number
+    height: number
+  } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
 
   const updateDiagram = (update: (current: Diagram) => Diagram) => {
@@ -161,11 +171,10 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
   const selectedLineId = selected?.startsWith('line:') ? selected.slice(5) : null
   const selectedShape = diagram.shapes.find((shape) => shape.id === selectedShapeId)
   const selectedLine = diagram.lines.find((line) => line.id === selectedLineId)
-  const shapeSize = (shape: DiagramShape) => shape.type === 'rectangle'
-    ? { width: 180, height: 80 }
-    : shape.type === 'triangle'
-      ? { width: 150, height: 100 }
-      : { width: 150, height: 80 }
+  const shapeSize = (shape: DiagramShape) => ({
+    width: shape.width ?? (shape.type === 'rectangle' ? 180 : shape.type === 'triangle' ? 150 : 150),
+    height: shape.height ?? (shape.type === 'triangle' ? 100 : 80),
+  })
   const center = (shape: DiagramShape) => {
     const size = shapeSize(shape)
     return { x: shape.x + size.width / 2, y: shape.y + size.height / 2 }
@@ -193,7 +202,26 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
       offsetX: point.x - shape.x,
       offsetY: point.y - shape.y,
     }
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (typeof event.currentTarget.setPointerCapture === 'function') {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }
+  }
+  const startShapeResize = (event: ReactPointerEvent<SVGCircleElement>, shape: DiagramShape) => {
+    event.stopPropagation()
+    const point = getCanvasPoint(event)
+    const size = shapeSize(shape)
+    setSelected(`shape:${shape.id}`)
+    resizeRef.current = {
+      id: shape.id,
+      pointerId: event.pointerId,
+      startX: point.x,
+      startY: point.y,
+      width: size.width,
+      height: size.height,
+    }
+    if (typeof svgRef.current?.setPointerCapture === 'function') {
+      svgRef.current.setPointerCapture(event.pointerId)
+    }
   }
   const handleShapeClick = (event: React.MouseEvent<SVGGElement>, shape: DiagramShape) => {
     event.stopPropagation()
@@ -221,6 +249,24 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
     }
   }
   const moveShapePointer = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const resize = resizeRef.current
+    if (resize && resize.pointerId === event.pointerId) {
+      const point = getCanvasPoint(event)
+      updateDiagram((current) => ({
+        ...current,
+        shapes: current.shapes.map((shape) => {
+          if (shape.id !== resize.id) {
+            return shape
+          }
+          return {
+            ...shape,
+            width: Math.max(MIN_SHAPE_WIDTH, Math.min(CANVAS_WIDTH - shape.x, resize.width + point.x - resize.startX)),
+            height: Math.max(MIN_SHAPE_HEIGHT, Math.min(CANVAS_HEIGHT - shape.y, resize.height + point.y - resize.startY)),
+          }
+        }),
+      }))
+      return
+    }
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) {
       return
@@ -249,6 +295,45 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
       updateDiagram((current) => ({ ...current, lines: current.lines.filter((line) => line.id !== selectedLineId) }))
     }
     setSelected(null)
+  }
+  const getTextLayout = (shape: DiagramShape, width: number, height: number) => {
+    const widthRatio = shape.type === 'rectangle' ? 0.82 : shape.type === 'oval' ? 0.66 : 0.58
+    const textWidth = Math.max(24, width * widthRatio)
+    const textHeight = Math.max(20, height * 0.62)
+    const wrapAt = Math.max(1, Math.floor(textWidth / (16 * 0.58)))
+    const lines: string[] = []
+    for (const paragraph of shape.text.split('\n')) {
+      const words = paragraph.split(/\s+/).filter(Boolean)
+      if (words.length === 0) {
+        lines.push('')
+        continue
+      }
+      let line = ''
+      for (const word of words) {
+        let remaining = word
+        while (remaining.length > wrapAt) {
+          const part = remaining.slice(0, wrapAt)
+          if (line) {
+            lines.push(line)
+            line = ''
+          }
+          lines.push(part)
+          remaining = remaining.slice(wrapAt)
+        }
+        const nextLine = line ? `${line} ${remaining}` : remaining
+        if (line && nextLine.length > wrapAt) {
+          lines.push(line)
+          line = remaining
+        } else {
+          line = nextLine
+        }
+      }
+      if (line) {
+        lines.push(line)
+      }
+    }
+    const fontSize = Math.min(16, textWidth / Math.max(1, ...lines.map((line) => line.length * 0.58)), textHeight / Math.max(1, lines.length * 1.2))
+    return { lines, fontSize: Math.max(6, fontSize) }
   }
 
   return (
@@ -299,8 +384,8 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
               role="group"
               aria-label="Flow chart canvas"
               onPointerMove={moveShapePointer}
-              onPointerUp={() => { dragRef.current = null }}
-              onPointerCancel={() => { dragRef.current = null }}
+              onPointerUp={() => { dragRef.current = null; resizeRef.current = null }}
+              onPointerCancel={() => { dragRef.current = null; resizeRef.current = null }}
               onClick={() => { if (!connectMode) setSelected(null) }}
             >
               <defs>
@@ -339,6 +424,7 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
               })}
               {diagram.shapes.map((shape) => {
                 const size = shapeSize(shape)
+                const textLayout = getTextLayout(shape, size.width, size.height)
                 const isSelected = selectedShapeId === shape.id
                 return (
                   <g
@@ -360,9 +446,31 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
                     ) : (
                       <rect width={size.width} height={size.height} />
                     )}
-                    <text x={size.width / 2} y={size.height / 2} textAnchor="middle" dominantBaseline="middle">
-                      {shape.text}
+                    <text
+                      x={size.width / 2}
+                      y={size.height / 2}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={textLayout.fontSize}
+                    >
+                      {textLayout.lines.map((line, index) => (
+                        <tspan key={`${index}-${line}`} x={size.width / 2} dy={index === 0 ? `${-(textLayout.lines.length - 1) * 0.6}em` : '1.2em'}>
+                          {line}
+                        </tspan>
+                      ))}
                     </text>
+                    {isSelected && !connectMode ? (
+                      <circle
+                        className="flow-editor__resize-handle"
+                        cx={size.width}
+                        cy={size.height}
+                        r="7"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Resize ${shape.type} shape`}
+                        onPointerDown={(event) => startShapeResize(event, shape)}
+                      />
+                    ) : null}
                   </g>
                 )
               })}

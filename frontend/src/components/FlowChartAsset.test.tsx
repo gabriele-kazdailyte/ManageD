@@ -73,3 +73,43 @@ it('connects shapes and exposes line style and arrow-end controls', () => {
   expect(line.getAttribute('marker-start')).toBeNull()
   expect(line.getAttribute('marker-end')).toBeNull()
 })
+
+it('resizes a selected shape and wraps and shrinks its text to fit', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  const canvas = document.querySelector<SVGSVGElement>('.flow-editor__canvas')!
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 1200,
+    bottom: 720,
+    width: 1200,
+    height: 720,
+    toJSON: () => ({}),
+  })
+
+  const resizeHandle = screen.getByRole('button', { name: 'Resize rectangle shape' })
+  fireEvent.pointerDown(resizeHandle, { pointerId: 1, clientX: 540, clientY: 260 })
+  fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 600, clientY: 300 })
+  fireEvent.pointerUp(canvas, { pointerId: 1 })
+
+  fireEvent.change(screen.getByLabelText('Shape text'), {
+    target: { value: 'A long label that should wrap and shrink to fit inside the rectangle' },
+  })
+  const label = canvas.querySelector('.flow-editor__shape text')
+  expect(label?.querySelectorAll('tspan').length).toBeGreaterThan(1)
+  expect(Number(label?.getAttribute('font-size'))).toBeLessThan(16)
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"width":240'),
+  })
+})
