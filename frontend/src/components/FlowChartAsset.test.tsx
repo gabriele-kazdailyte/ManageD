@@ -113,3 +113,71 @@ it('resizes a selected shape and wraps and shrinks its text to fit', async () =>
     noteContent: expect.stringContaining('"width":240'),
   })
 })
+
+it('loads saved shape dimensions and removes connected lines when a shape is deleted', async () => {
+  vi.useFakeTimers()
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [
+        { id: 'start', type: 'rectangle', text: 'Start', x: 100, y: 120, width: 240, height: 120 },
+        { id: 'finish', type: 'oval', text: 'Finish', x: 420, y: 120 },
+      ],
+      lines: [{ id: 'connection', from: 'start', to: 'finish', startArrow: false, endArrow: true, style: 'solid' }],
+    }),
+  }
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const startShape = screen.getByRole('button', { name: 'rectangle shape' })
+  expect(startShape.querySelector('rect')?.getAttribute('width')).toBe('240')
+  expect(screen.getByRole('button', { name: 'Connector line' })).toBeTruthy()
+
+  fireEvent.click(startShape)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }))
+  expect(screen.queryByRole('button', { name: 'rectangle shape' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Connector line' })).toBeNull()
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
+  expect(savedDiagram.shapes.map((shape: { id: string }) => shape.id)).toEqual(['finish'])
+  expect(savedDiagram.lines).toEqual([])
+})
+
+it('moves a shape and saves its new position', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  const canvas = document.querySelector<SVGSVGElement>('.flow-editor__canvas')!
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 1200,
+    bottom: 720,
+    width: 1200,
+    height: 720,
+    toJSON: () => ({}),
+  })
+
+  const shape = screen.getByRole('button', { name: 'rectangle shape' })
+  fireEvent.pointerDown(shape, { pointerId: 1, clientX: 370, clientY: 190 })
+  fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 410, clientY: 230 })
+  fireEvent.pointerUp(canvas, { pointerId: 1 })
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
+  expect(savedDiagram.shapes[0].x).toBeCloseTo(400)
+  expect(savedDiagram.shapes[0].y).toBeCloseTo(220)
+})
