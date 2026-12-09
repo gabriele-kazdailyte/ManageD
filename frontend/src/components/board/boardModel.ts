@@ -6,7 +6,7 @@ export type AssetNodeData = {
   isDeleting: boolean
 }
 
-export type AssetNode = Node<AssetNodeData, 'todo' | 'note'>
+export type AssetNode = Node<AssetNodeData, 'todo' | 'note' | 'flowChart'>
 
 export const DRAG_HANDLE_SELECTOR = '.asset-drag-handle'
 
@@ -56,7 +56,7 @@ export function assetsToNodes(
     const position = isBeingChanged && before ? before.position : (savedPosition ?? slots.get(asset.id) ?? { x: 0, y: 0 })
 
     const isDeleting = deletingIds.has(asset.id)
-    const type = asset.templateType === 'Note' ? 'note' : 'todo'
+    const type = asset.templateType === 'Note' ? 'note' : asset.templateType === 'FlowChart' ? 'flowChart' : 'todo'
 
     // 0 means auto size: no width/height, so the card sizes itself.
     const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? asset.sizeX : undefined

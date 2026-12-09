@@ -134,8 +134,9 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
     // dataTransfer can only be read while the drop event is being handled, so before any await.
     const todoLabel = event.dataTransfer.getData('application/todo-list')
     const noteLabel = event.dataTransfer.getData('application/sticky-note')
-    const templateType = noteLabel ? 'Note' : 'Todo'
-    const label = noteLabel || todoLabel
+    const flowChartLabel = event.dataTransfer.getData('application/flow-chart')
+    const templateType = noteLabel ? 'Note' : flowChartLabel ? 'FlowChart' : 'Todo'
+    const label = noteLabel || flowChartLabel || todoLabel
     if (!label) {
       return
     }
@@ -240,6 +241,11 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           // At the center of what the viewer is looking at, or the default spot if the board isn't shown
           createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
             setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
+          )
+        }}
+        onCreateFlowChart={() => {
+          createAsset('Flow Chart', null, 'FlowChart', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
+            setActionError(createError instanceof Error ? createError.message : 'Could not create the flow chart.'),
           )
         }}
       />

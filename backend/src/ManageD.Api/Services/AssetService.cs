@@ -48,6 +48,7 @@ public class AssetService : IAssetService
             {
                 TemplateType.Todo => BuildItems(initialItems),
                 TemplateType.Note => [],
+                TemplateType.FlowChart => [],
 
                 // TODO: if a template type is added to the enum before its setup is written, reject it with a 400
                 // in request validation instead of reaching this throw (500).

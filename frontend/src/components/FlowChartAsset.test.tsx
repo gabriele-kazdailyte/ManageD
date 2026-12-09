@@ -1,0 +1,183 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { AssetSnapshot } from '../api/assets'
+import FlowChartAsset from './FlowChartAsset'
+
+const asset: AssetSnapshot = {
+  id: 'chart-1',
+  title: 'Flow Chart',
+  templateType: 'FlowChart',
+  x: 0,
+  y: 0,
+  sizeX: 0,
+  sizeY: 0,
+  zPos: 0,
+  items: [],
+  noteContent: '',
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+it('opens a maximized editor, adds shapes, and saves edited labels', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+
+  expect(screen.getByLabelText('Blank flow chart')).toBeTruthy()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+  expect(onUpdate).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+  expect(screen.getByRole('button', { name: 'rectangle shape' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Shape text'), { target: { value: 'Start here' } })
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"text":"Start here"'),
+  })
+})
+
+it('connects shapes and exposes line style and arrow-end controls', () => {
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add oval' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Connect shapes' }))
+  expect(screen.getByRole('button', { name: 'Choose start shape' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'rectangle shape' }))
+  expect(screen.getByRole('button', { name: 'Choose destination' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'oval shape' }))
+  expect(screen.getByRole('button', { name: 'Connect shapes' })).toBeTruthy()
+
+  const line = screen.getByRole('button', { name: 'Connector line' })
+  fireEvent.click(line)
+
+  expect(screen.getByLabelText('Line style')).toBeTruthy()
+  expect(screen.getByLabelText('Arrow ends')).toBeTruthy()
+
+  fireEvent.change(screen.getByLabelText('Line style'), { target: { value: 'dashed' } })
+  fireEvent.change(screen.getByLabelText('Arrow ends'), { target: { value: 'none' } })
+  expect(line.getAttribute('stroke-dasharray')).toBe('12 8')
+  expect(line.getAttribute('marker-start')).toBeNull()
+  expect(line.getAttribute('marker-end')).toBeNull()
+})
+
+it('resizes a selected shape and wraps and shrinks its text to fit', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  const canvas = document.querySelector<SVGSVGElement>('.flow-editor__canvas')!
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 1200,
+    bottom: 720,
+    width: 1200,
+    height: 720,
+    toJSON: () => ({}),
+  })
+
+  const resizeHandle = screen.getByRole('button', { name: 'Resize rectangle shape' })
+  fireEvent.pointerDown(resizeHandle, { pointerId: 1, clientX: 540, clientY: 260 })
+  fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 600, clientY: 300 })
+  fireEvent.pointerUp(canvas, { pointerId: 1 })
+
+  fireEvent.change(screen.getByLabelText('Shape text'), {
+    target: { value: 'A long label that should wrap and shrink to fit inside the rectangle' },
+  })
+  const label = canvas.querySelector('.flow-editor__shape text')
+  expect(label?.querySelectorAll('tspan').length).toBeGreaterThan(1)
+  expect(Number(label?.getAttribute('font-size'))).toBeLessThan(16)
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"width":240'),
+  })
+})
+
+it('loads saved shape dimensions and removes connected lines when a shape is deleted', async () => {
+  vi.useFakeTimers()
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [
+        { id: 'start', type: 'rectangle', text: 'Start', x: 100, y: 120, width: 240, height: 120 },
+        { id: 'finish', type: 'oval', text: 'Finish', x: 420, y: 120 },
+      ],
+      lines: [{ id: 'connection', from: 'start', to: 'finish', startArrow: false, endArrow: true, style: 'solid' }],
+    }),
+  }
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const startShape = screen.getByRole('button', { name: 'rectangle shape' })
+  expect(startShape.querySelector('rect')?.getAttribute('width')).toBe('240')
+  expect(screen.getByRole('button', { name: 'Connector line' })).toBeTruthy()
+
+  fireEvent.click(startShape)
+  fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }))
+  expect(screen.queryByRole('button', { name: 'rectangle shape' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Connector line' })).toBeNull()
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
+  expect(savedDiagram.shapes.map((shape: { id: string }) => shape.id)).toEqual(['finish'])
+  expect(savedDiagram.lines).toEqual([])
+})
+
+it('moves a shape and saves its new position', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  const canvas = document.querySelector<SVGSVGElement>('.flow-editor__canvas')!
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 1200,
+    bottom: 720,
+    width: 1200,
+    height: 720,
+    toJSON: () => ({}),
+  })
+
+  const shape = screen.getByRole('button', { name: 'rectangle shape' })
+  fireEvent.pointerDown(shape, { pointerId: 1, clientX: 370, clientY: 190 })
+  fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 410, clientY: 230 })
+  fireEvent.pointerUp(canvas, { pointerId: 1 })
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
+  expect(savedDiagram.shapes[0].x).toBeCloseTo(400)
+  expect(savedDiagram.shapes[0].y).toBeCloseTo(220)
+})
