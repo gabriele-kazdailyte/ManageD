@@ -130,6 +130,28 @@ Frontend runs on `localhost:5173`. The proxy in `frontend/vite.config.ts`
 forwards `/api/*` requests to the .NET backend on `http://localhost:5093`,
 as configured by the backend's HTTP launch profile.
 
+### Monitoring
+
+**Health check:** with the backend running, open `http://localhost:5093/health`. It says `Healthy` when the app and its database work.
+
+**Live dashboard:** the backend sends metrics and traces to the Aspire dashboard through OpenTelemetry. The dashboard is optional, the app also works without it.
+
+1. Install the dashboard, once per machine:
+
+   ```bash
+   dotnet tool install --global Aspire.Cli --version 17.0.0
+   ```
+
+2. Start it in its own terminal, then start the backend:
+
+   ```bash
+   aspire dashboard run --allow-anonymous
+   ```
+
+3. Open `http://localhost:18888` and use the app. Requests show up under *Traces*, and numbers such as request times under *Metrics*.
+
+`--allow-anonymous` turns off the dashboard's login, so only use it on your own machine.
+
 ### Tests and Coverage Report
 
 Run from the repository root. Each command works unchanged in PowerShell, cmd and bash.

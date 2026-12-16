@@ -61,12 +61,15 @@ export function login(username: string, password: string) {
   return postUser('/api/users/login', { username, password })
 }
 
-// Returns null when the user no longer exists (for example after the database was reset), so the app can log out.
-// Any other failure, like the backend being down, throws instead.
-export async function getUser(userId: string, signal?: AbortSignal): Promise<User | null> {
-  const response = await fetch(`/api/users/${encodeURIComponent(userId)}`, { signal })
+// Login and register set an HttpOnly session cookie; the browser stores it and sends it with every request to
+// this origin by itself, so no code here ever reads or passes it.
 
-  if (response.status === 404) {
+// The user of the current session, or null when there is none (never logged in, logged out, expired, or the
+// account was deleted). Any other failure, like the backend being down, throws instead.
+export async function getMe(signal?: AbortSignal): Promise<User | null> {
+  const response = await fetch('/api/users/me', { signal })
+
+  if (response.status === 401) {
     return null
   }
 
@@ -75,4 +78,13 @@ export async function getUser(userId: string, signal?: AbortSignal): Promise<Use
   }
 
   return (await response.json()) as User
+}
+
+// Ends the session on the server, which deletes the cookie.
+export async function logout(): Promise<void> {
+  const response = await fetch('/api/users/logout', { method: 'POST' })
+
+  if (!response.ok) {
+    throw await readUserError(response)
+  }
 }
