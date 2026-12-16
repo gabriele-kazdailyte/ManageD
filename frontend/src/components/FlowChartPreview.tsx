@@ -62,20 +62,33 @@ function FlowChartPreview({ assetId, diagram }: FlowChartPreviewProps) {
         return (
           <g key={shape.id} className="flow-chart__preview-shape" transform={`translate(${shape.x} ${shape.y})`}>
             {shape.type === 'oval' ? (
-              <ellipse cx={size.width / 2} cy={size.height / 2} rx={size.width / 2} ry={size.height / 2} />
+                <ellipse
+                  cx={size.width / 2}
+                  cy={size.height / 2}
+                  rx={size.width / 2}
+                  ry={size.height / 2}
+                  style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }}
+                />
             ) : shape.type === 'rhombus' ? (
-              <polygon points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`} />
+                <polygon
+                  points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`}
+                  style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }}
+                />
             ) : shape.type === 'triangle' ? (
-              <polygon points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`} />
+                <polygon
+                  points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`}
+                  style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }}
+                />
             ) : (
-              <rect width={size.width} height={size.height} />
+                <rect width={size.width} height={size.height} style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }} />
             )}
             <text
               x={size.width / 2}
-              y={size.height / 2}
+              y={textLayout.y}
               textAnchor="middle"
               dominantBaseline="middle"
               fontSize={textLayout.fontSize}
+              style={{ fill: shape.textColor ?? 'var(--text-h)' }}
             >
               {textLayout.lines.map((line, index) => (
                 <tspan key={`${index}-${line}`} x={size.width / 2} dy={index === 0 ? `${-(textLayout.lines.length - 1) * 0.6}em` : '1.2em'}>

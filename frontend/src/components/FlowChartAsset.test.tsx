@@ -88,6 +88,32 @@ it('changes and saves the selected shape text size while keeping it within the s
   })
 })
 
+it('colors the selected shape and its text, then saves both colors', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  fireEvent.change(screen.getByLabelText('Shape fill colour'), { target: { value: '#facc15' } })
+  fireEvent.change(screen.getByLabelText('Shape text colour'), { target: { value: '#dc2626' } })
+
+  const shape = document.querySelector('.flow-editor__shape')!
+  expect(shape.querySelector('rect')?.getAttribute('style')).toContain('fill: rgb(250, 204, 21)')
+  expect(shape.querySelector('text')?.getAttribute('style')).toContain('fill: rgb(220, 38, 38)')
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"fillColor":"#facc15"'),
+  })
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"textColor":"#dc2626"'),
+  })
+})
+
 it('shows saved shapes and connections in the workspace card preview', () => {
   const savedAsset: AssetSnapshot = {
     ...asset,
@@ -105,6 +131,29 @@ it('shows saved shapes and connections in the workspace card preview', () => {
   expect(preview.querySelectorAll('.flow-chart__preview-shape')).toHaveLength(2)
   expect(preview.querySelectorAll('.flow-chart__preview-line')).toHaveLength(1)
   expect(screen.queryByLabelText('Blank flow chart')).toBeNull()
+})
+
+it('uses saved fill and text colors in the board preview', () => {
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [{
+        id: 'start',
+        type: 'rectangle',
+        text: 'Start',
+        x: 100,
+        y: 120,
+        fillColor: '#facc15',
+        textColor: '#dc2626',
+      }],
+      lines: [],
+    }),
+  }
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+
+  const shape = screen.getByRole('img', { name: 'Flow chart diagram preview' }).querySelector('.flow-chart__preview-shape')
+  expect(shape?.querySelector('rect')?.getAttribute('style')).toContain('fill: rgb(250, 204, 21)')
+  expect(shape?.querySelector('text')?.getAttribute('style')).toContain('fill: rgb(220, 38, 38)')
 })
 
 it('connects shapes and exposes line style and arrow-end controls', () => {

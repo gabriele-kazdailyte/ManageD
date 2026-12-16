@@ -428,20 +428,33 @@ function FlowChartAsset({
                     onKeyDown={(event) => handleShapeKeyDown(event, shape)}
                   >
                     {shape.type === 'oval' ? (
-                      <ellipse cx={size.width / 2} cy={size.height / 2} rx={size.width / 2} ry={size.height / 2} />
+                      <ellipse
+                        cx={size.width / 2}
+                        cy={size.height / 2}
+                        rx={size.width / 2}
+                        ry={size.height / 2}
+                        style={{ fill: shape.fillColor ?? 'var(--bg)' }}
+                      />
                     ) : shape.type === 'rhombus' ? (
-                      <polygon points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`} />
+                      <polygon
+                        points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`}
+                        style={{ fill: shape.fillColor ?? 'var(--bg)' }}
+                      />
                     ) : shape.type === 'triangle' ? (
-                      <polygon points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`} />
+                      <polygon
+                        points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`}
+                        style={{ fill: shape.fillColor ?? 'var(--bg)' }}
+                      />
                     ) : (
-                      <rect width={size.width} height={size.height} />
+                      <rect width={size.width} height={size.height} style={{ fill: shape.fillColor ?? 'var(--bg)' }} />
                     )}
                     <text
                       x={size.width / 2}
-                      y={size.height / 2}
+                      y={textLayout.y}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       fontSize={textLayout.fontSize}
+                      style={{ fill: shape.textColor ?? 'var(--text-h)' }}
                     >
                       {textLayout.lines.map((line, index) => (
                         <tspan key={`${index}-${line}`} x={size.width / 2} dy={index === 0 ? `${-(textLayout.lines.length - 1) * 0.6}em` : '1.2em'}>
@@ -532,6 +545,34 @@ function FlowChartAsset({
                     />
                     <output>{selectedShape.fontSize ?? DEFAULT_TEXT_SIZE}px</output>
                   </label>
+                  <label>
+                    Fill colour
+                    <input
+                      type="color"
+                      value={selectedShape.fillColor ?? '#ffffff'}
+                      aria-label="Shape fill colour"
+                      onChange={(event) => updateShape(selectedShape.id, { fillColor: event.target.value })}
+                    />
+                  </label>
+                  {selectedShape.fillColor ? (
+                    <button type="button" onClick={() => updateShape(selectedShape.id, { fillColor: undefined })}>
+                      Use default fill colour
+                    </button>
+                  ) : null}
+                  <label>
+                    Text colour
+                    <input
+                      type="color"
+                      value={selectedShape.textColor ?? '#1c2b2b'}
+                      aria-label="Shape text colour"
+                      onChange={(event) => updateShape(selectedShape.id, { textColor: event.target.value })}
+                    />
+                  </label>
+                  {selectedShape.textColor ? (
+                    <button type="button" onClick={() => updateShape(selectedShape.id, { textColor: undefined })}>
+                      Use default text colour
+                    </button>
+                  ) : null}
                 </>
               ) : null}
               {selectedLine ? (

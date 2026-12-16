@@ -8,6 +8,8 @@ export type DiagramShape = {
   width?: number
   height?: number
   fontSize?: number
+  fillColor?: string
+  textColor?: string
 }
 export type DiagramLine = {
   id: string
@@ -27,6 +29,7 @@ export const MIN_SHAPE_HEIGHT = 50
 export const MIN_TEXT_SIZE = 8
 export const MAX_TEXT_SIZE = 48
 export const DEFAULT_TEXT_SIZE = 16
+const HEX_COLOR_PATTERN = /^#[\da-f]{6}$/i
 
 export function parseDiagram(content: string): Diagram {
   if (!content) {
@@ -59,7 +62,9 @@ export function parseDiagram(content: string): Diagram {
         (typeof shape.fontSize === 'number' &&
           Number.isFinite(shape.fontSize) &&
           shape.fontSize >= MIN_TEXT_SIZE &&
-          shape.fontSize <= MAX_TEXT_SIZE))) ||
+          shape.fontSize <= MAX_TEXT_SIZE)) &&
+      (!('fillColor' in shape) || (typeof shape.fillColor === 'string' && HEX_COLOR_PATTERN.test(shape.fillColor))) &&
+      (!('textColor' in shape) || (typeof shape.textColor === 'string' && HEX_COLOR_PATTERN.test(shape.textColor)))) ||
     !candidate.lines.every((line: unknown) =>
       !!line &&
       typeof line === 'object' &&
@@ -94,9 +99,11 @@ export function shapeCenter(shape: DiagramShape) {
 }
 
 export function getTextLayout(shape: DiagramShape, width: number, height: number) {
-  const widthRatio = shape.type === 'rectangle' ? 0.82 : shape.type === 'oval' ? 0.66 : 0.58
+  const widthRatio = shape.type === 'rectangle' ? 0.82 : shape.type === 'oval' ? 0.66 : shape.type === 'triangle' ? 0.48 : 0.58
   const textWidth = Math.max(24, width * widthRatio)
-  const textHeight = Math.max(20, height * 0.62)
+  const triangle = shape.type === 'triangle'
+  const textHeight = Math.max(20, height * (triangle ? 0.5 : 0.62))
+  const textY = triangle ? height * 0.65 : height / 2
   const preferredFontSize = shape.fontSize ?? DEFAULT_TEXT_SIZE
   const wrapAt = Math.max(1, Math.floor(textWidth / (preferredFontSize * 0.58)))
   const lines: string[] = []
@@ -135,5 +142,5 @@ export function getTextLayout(shape: DiagramShape, width: number, height: number
     textWidth / Math.max(1, ...lines.map((line) => line.length * 0.58)),
     textHeight / Math.max(1, lines.length * 1.2),
   )
-  return { lines, fontSize: Math.max(6, fontSize) }
+  return { lines, fontSize: Math.max(6, fontSize), y: textY }
 }

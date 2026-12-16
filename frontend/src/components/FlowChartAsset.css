@@ -252,6 +252,13 @@
   width: 100%;
 }
 
+.flow-editor__properties input[type="color"] {
+  box-sizing: border-box;
+  width: 48px;
+  height: 36px;
+  padding: 3px;
+}
+
 .flow-editor__properties output {
   color: var(--text);
   font-variant-numeric: tabular-nums;
