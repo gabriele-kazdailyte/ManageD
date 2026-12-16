@@ -10,6 +10,13 @@ export type AssetNode = Node<AssetNodeData, 'todo' | 'note' | 'flowChart'>
 
 export const DRAG_HANDLE_SELECTOR = '.asset-drag-handle'
 
+export function handleBeforeDelete(toDelete: AssetNode[], onDelete: (asset: AssetSnapshot) => void) {
+  if (toDelete.length === 1 && !document.querySelector('[aria-modal="true"]')) {
+    onDelete(toDelete[0].data.asset)
+  }
+  return false
+}
+
 // Limits while resizing. The server accepts 160 to 1200 on both axes; the minimum width is larger so a card stays usable.
 export const MIN_CARD_WIDTH = 200
 export const MIN_CARD_HEIGHT = 160

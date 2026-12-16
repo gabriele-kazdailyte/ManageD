@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 import Board from './Board'
+import { assetsToNodes, handleBeforeDelete } from './boardModel'
 
 beforeAll(() => {
   globalThis.ResizeObserver = class {
@@ -64,4 +65,29 @@ it('brings a card to front when it is clicked, but not when its × is clicked', 
 
   fireEvent.click(screen.getByText('Groceries'))
   expect(onUpdate).toHaveBeenCalledExactlyOnceWith(lower, { zPos: 2 })
+})
+
+it('blocks board deletion while a modal editor is open and allows it otherwise', () => {
+  const onDelete = vi.fn()
+  const chart: AssetSnapshot = {
+    id: 'chart',
+    title: 'Flow Chart',
+    templateType: 'FlowChart',
+    x: 10,
+    y: 10,
+    sizeX: 0,
+    sizeY: 0,
+    zPos: 0,
+    items: [],
+    noteContent: '',
+  }
+  const [node] = assetsToNodes([chart], new Set())
+  const { rerender } = render(<section aria-modal="true" />)
+
+  expect(handleBeforeDelete([node], onDelete)).toBe(false)
+  expect(onDelete).not.toHaveBeenCalled()
+
+  rerender(<section />)
+  expect(handleBeforeDelete([node], onDelete)).toBe(false)
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith(chart)
 })

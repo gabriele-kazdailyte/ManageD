@@ -22,6 +22,7 @@ import {
   CENTER_ANCHOR,
   DROP_ANCHOR,
   bringToFrontDelta,
+  handleBeforeDelete,
   newCardPosition,
   positionDelta,
   type AssetNode,
@@ -142,10 +143,7 @@ function Flow({
   // card disappears when the server's AssetDeleted event arrives. The dialog handles one card at a time,
   // so with several cards selected the keys do nothing (use the card's × button).
   const onBeforeDelete = useCallback<OnBeforeDelete<AssetNode>>(async ({ nodes: toDelete }) => {
-    if (toDelete.length === 1) {
-      latest.current.onDelete(toDelete[0].data.asset)
-    }
-    return false
+    return handleBeforeDelete(toDelete, latest.current.onDelete)
   }, [])
 
   const { fitView, screenToFlowPosition } = useReactFlow()
