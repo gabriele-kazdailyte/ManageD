@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { AssetDelta, AssetSnapshot } from '../api/assets'
 import './FlowChartAsset.css'
@@ -20,6 +20,8 @@ type FlowChartAssetProps = {
   isDeleting: boolean
   onDelete: (asset: AssetSnapshot) => void
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void
+  openOnMount?: boolean
+  onEditorOpened?: (assetId: string) => void
 }
 
 const EMPTY_DIAGRAM: Diagram = { shapes: [], lines: [] }
@@ -28,6 +30,7 @@ const CANVAS_HEIGHT = 720
 const MIN_SHAPE_WIDTH = 80
 const MIN_SHAPE_HEIGHT = 50
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`
+const noop = () => {}
 
 function parseDiagram(content: string): Diagram {
   if (!content) {
@@ -83,8 +86,19 @@ function createDraft(assetId: string, content: string): DiagramDraft {
   }
 }
 
-function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAssetProps) {
-  const [isOpen, setIsOpen] = useState(false)
+function FlowChartAsset({
+  asset,
+  isDeleting,
+  onDelete,
+  onUpdate,
+  openOnMount = false,
+  onEditorOpened = noop,
+}: FlowChartAssetProps) {
+  const [editorState, setEditorState] = useState({ assetId: asset.id, isOpen: openOnMount })
+  if (editorState.assetId !== asset.id || (openOnMount && !editorState.isOpen)) {
+    setEditorState({ assetId: asset.id, isOpen: openOnMount })
+  }
+  const isOpen = editorState.isOpen
   const [draft, setDraft] = useState(() => createDraft(asset.id, asset.noteContent))
   const currentDraft =
     draft.assetId === asset.id && draft.sourceContent === asset.noteContent
@@ -133,19 +147,25 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
   }, [asset, contentError, currentDraft.dirty, diagram, onUpdate])
 
   useEffect(() => {
+    if (openOnMount) {
+      onEditorOpened(asset.id)
+    }
+  }, [asset.id, onEditorOpened, openOnMount])
+
+  useEffect(() => {
     if (!isOpen) {
       return
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsOpen(false)
+        setEditorState({ assetId: asset.id, isOpen: false })
         setConnectMode(false)
         setConnectFrom(null)
       }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen])
+  }, [asset.id, isOpen])
 
   const addShape = (type: ShapeType) => {
     const shape: DiagramShape = {
@@ -223,8 +243,7 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
       svgRef.current.setPointerCapture(event.pointerId)
     }
   }
-  const handleShapeClick = (event: React.MouseEvent<SVGGElement>, shape: DiagramShape) => {
-    event.stopPropagation()
+  const activateShape = (shape: DiagramShape) => {
     if (!connectMode) {
       setSelected(`shape:${shape.id}`)
       return
@@ -247,6 +266,10 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
       setConnectMode(false)
       setConnectFrom(null)
     }
+  }
+  const handleShapeClick = (event: React.MouseEvent<SVGGElement>, shape: DiagramShape) => {
+    event.stopPropagation()
+    activateShape(shape)
   }
   const moveShapePointer = (event: ReactPointerEvent<SVGSVGElement>) => {
     const resize = resizeRef.current
@@ -285,16 +308,56 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
       ),
     }))
   }
+  const removeShape = (shapeId: string) => {
+    updateDiagram((current) => ({
+      shapes: current.shapes.filter((shape) => shape.id !== shapeId),
+      lines: current.lines.filter((line) => line.from !== shapeId && line.to !== shapeId),
+    }))
+    setSelected(null)
+  }
   const removeSelected = () => {
     if (selectedShapeId) {
-      updateDiagram((current) => ({
-        shapes: current.shapes.filter((shape) => shape.id !== selectedShapeId),
-        lines: current.lines.filter((line) => line.from !== selectedShapeId && line.to !== selectedShapeId),
-      }))
+      removeShape(selectedShapeId)
     } else if (selectedLineId) {
       updateDiagram((current) => ({ ...current, lines: current.lines.filter((line) => line.id !== selectedLineId) }))
+      setSelected(null)
     }
-    setSelected(null)
+  }
+  const handleShapeKeyDown = (event: ReactKeyboardEvent<SVGGElement>, shape: DiagramShape) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      activateShape(shape)
+      return
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      event.stopPropagation()
+      removeShape(shape.id)
+      return
+    }
+    const movements: Record<string, { x: number; y: number }> = {
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+    }
+    const movement = movements[event.key]
+    if (movement) {
+      event.preventDefault()
+      event.stopPropagation()
+      const step = event.shiftKey ? 1 : 10
+      const size = shapeSize(shape)
+      setSelected(`shape:${shape.id}`)
+      updateDiagram((current) => ({
+        ...current,
+        shapes: current.shapes.map((currentShape) => currentShape.id === shape.id ? {
+          ...currentShape,
+          x: Math.max(0, Math.min(CANVAS_WIDTH - size.width, currentShape.x + movement.x * step)),
+          y: Math.max(0, Math.min(CANVAS_HEIGHT - size.height, currentShape.y + movement.y * step)),
+        } : currentShape),
+      }))
+    }
   }
   const getTextLayout = (shape: DiagramShape, width: number, height: number) => {
     const widthRatio = shape.type === 'rectangle' ? 0.82 : shape.type === 'oval' ? 0.66 : 0.58
@@ -340,7 +403,7 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
     <article className="flow-chart">
       <header className="flow-chart__header asset-drag-handle">
         <h2>{asset.title}</h2>
-        <button type="button" className="flow-chart__edit nodrag" onClick={() => setIsOpen(true)}>Edit</button>
+        <button type="button" className="flow-chart__edit nodrag" onClick={() => setEditorState({ assetId: asset.id, isOpen: true })}>Edit</button>
         <button
           type="button"
           className="flow-chart__delete nodrag"
@@ -351,12 +414,90 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
           ×
         </button>
       </header>
-      <div className="flow-chart__blank nodrag" aria-label="Blank flow chart" />
+      {diagram.shapes.length === 0 ? (
+        <div className="flow-chart__blank nodrag" aria-label="Blank flow chart">
+          No shapes yet. Select Edit to build the flowchart.
+        </div>
+      ) : (
+        <svg
+          className="flow-chart__preview nodrag"
+          viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
+          role="img"
+          aria-label="Flow chart diagram preview"
+        >
+          <defs>
+            <marker id={`flow-preview-arrow-${asset.id}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          {diagram.lines.map((line) => {
+            const from = diagram.shapes.find((shape) => shape.id === line.from)
+            const to = diagram.shapes.find((shape) => shape.id === line.to)
+            if (!from || !to) {
+              return null
+            }
+            const start = center(from)
+            const end = center(to)
+            return (
+              <line
+                key={line.id}
+                x1={start.x}
+                y1={start.y}
+                x2={end.x}
+                y2={end.y}
+                className="flow-chart__preview-line"
+                strokeDasharray={line.style === 'dashed' ? '12 8' : line.style === 'dotted' ? '2 8' : undefined}
+                strokeLinecap={line.style === 'dotted' ? 'round' : undefined}
+                markerStart={line.startArrow ? `url(#flow-preview-arrow-${asset.id})` : undefined}
+                markerEnd={line.endArrow ? `url(#flow-preview-arrow-${asset.id})` : undefined}
+              />
+            )
+          })}
+          {diagram.shapes.map((shape) => {
+            const size = shapeSize(shape)
+            const textLayout = getTextLayout(shape, size.width, size.height)
+            return (
+              <g key={shape.id} className="flow-chart__preview-shape" transform={`translate(${shape.x} ${shape.y})`}>
+                {shape.type === 'oval' ? (
+                  <ellipse cx={size.width / 2} cy={size.height / 2} rx={size.width / 2} ry={size.height / 2} />
+                ) : shape.type === 'rhombus' ? (
+                  <polygon points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`} />
+                ) : shape.type === 'triangle' ? (
+                  <polygon points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`} />
+                ) : (
+                  <rect width={size.width} height={size.height} />
+                )}
+                <text
+                  x={size.width / 2}
+                  y={size.height / 2}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={textLayout.fontSize}
+                >
+                  {textLayout.lines.map((line, index) => (
+                    <tspan key={`${index}-${line}`} x={size.width / 2} dy={index === 0 ? `${-(textLayout.lines.length - 1) * 0.6}em` : '1.2em'}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      )}
       {isOpen ? createPortal(
         <section className="flow-editor" role="dialog" aria-modal="true" aria-labelledby={`flow-title-${asset.id}`}>
           <header className="flow-editor__header">
             <h2 id={`flow-title-${asset.id}`}>{asset.title}</h2>
-            <button type="button" onClick={() => setIsOpen(false)} aria-label="Close flow chart editor">Done</button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditorState({ assetId: asset.id, isOpen: false })
+              }}
+              aria-label="Close flow chart editor"
+            >
+              Done
+            </button>
           </header>
           <div className="flow-editor__toolbar" aria-label="Flow chart tools">
             {(['rectangle', 'oval', 'rhombus', 'triangle'] as const).map((type) => (
@@ -432,10 +573,12 @@ function FlowChartAsset({ asset, isDeleting, onDelete, onUpdate }: FlowChartAsse
                     role="button"
                     tabIndex={0}
                     aria-label={`${shape.type} shape`}
+                    aria-pressed={isSelected}
                     className={isSelected || connectFrom === shape.id ? 'flow-editor__shape flow-editor__shape--selected' : 'flow-editor__shape'}
                     transform={`translate(${shape.x} ${shape.y})`}
                     onPointerDown={(event) => startShapePointer(event, shape)}
                     onClick={(event) => handleShapeClick(event, shape)}
+                    onKeyDown={(event) => handleShapeKeyDown(event, shape)}
                   >
                     {shape.type === 'oval' ? (
                       <ellipse cx={size.width / 2} cy={size.height / 2} rx={size.width / 2} ry={size.height / 2} />

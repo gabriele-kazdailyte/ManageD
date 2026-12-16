@@ -5,7 +5,7 @@ import { useBoardActions } from './BoardActionsContext'
 import { resizeDelta, MAX_CARD_SIZE, MIN_CARD_HEIGHT, MIN_CARD_WIDTH, type AssetNode } from './boardModel'
 
 function FlowChartNode({ data, selected, id }: NodeProps<AssetNode>) {
-  const { onUpdate, onDelete } = useBoardActions()
+  const { onUpdate, onDelete, openFlowChartId, onFlowChartEditorOpened } = useBoardActions()
   const { asset } = data
   const isSized = useNode<AssetNode>(id)?.height !== undefined
   const handleResizeEnd = (_event: unknown, params: ResizeParams) => onUpdate(asset, resizeDelta(asset, params))
@@ -20,7 +20,14 @@ function FlowChartNode({ data, selected, id }: NodeProps<AssetNode>) {
         maxHeight={MAX_CARD_SIZE}
         onResizeEnd={handleResizeEnd}
       />
-      <FlowChartAsset asset={asset} isDeleting={data.isDeleting} onDelete={onDelete} onUpdate={onUpdate} />
+      <FlowChartAsset
+        asset={asset}
+        isDeleting={data.isDeleting}
+        onDelete={onDelete}
+        onUpdate={onUpdate}
+        openOnMount={openFlowChartId === asset.id}
+        onEditorOpened={onFlowChartEditorOpened}
+      />
     </div>
   )
 }

@@ -42,8 +42,29 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
+  const [openFlowChartId, setOpenFlowChartId] = useState<string | null>(null)
+  const pendingFlowChartOpen = useRef(false)
+  const knownAssetIds = useRef(new Set(assets.map((asset) => asset.id)))
 
   const assetToDelete = deleteTargetId ? assets.find((asset) => asset.id === deleteTargetId) ?? null : null
+
+  useEffect(() => {
+    const newFlowCharts = assets.filter(
+      (asset) => asset.templateType === 'FlowChart' && !knownAssetIds.current.has(asset.id),
+    )
+    for (const asset of assets) {
+      knownAssetIds.current.add(asset.id)
+    }
+
+    if (pendingFlowChartOpen.current && newFlowCharts.length > 0) {
+      setOpenFlowChartId(newFlowCharts[0].id)
+      pendingFlowChartOpen.current = false
+    }
+  }, [assets])
+
+  const handleFlowChartEditorOpened = useCallback((assetId: string) => {
+    setOpenFlowChartId((current) => current === assetId ? null : current)
+  }, [])
 
   const statusMessage =
     connectionStatus === 'reconnecting'
@@ -244,9 +265,11 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           )
         }}
         onCreateFlowChart={() => {
-          createAsset('Flow Chart', null, 'FlowChart', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-            setActionError(createError instanceof Error ? createError.message : 'Could not create the flow chart.'),
-          )
+          pendingFlowChartOpen.current = true
+          createAsset('Flow Chart', null, 'FlowChart', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) => {
+            pendingFlowChartOpen.current = false
+            setActionError(createError instanceof Error ? createError.message : 'Could not create the flow chart.')
+          })
         }}
       />
       {activeView === 'calendar' ? (
@@ -264,6 +287,8 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           error={actionError ?? workspaceError ?? statusMessage}
           deletingIds={deletingIds}
           viewRef={boardViewRef}
+          openFlowChartId={openFlowChartId}
+          onFlowChartEditorOpened={handleFlowChartEditorOpened}
           onDrop={handleDrop}
           onDelete={handleRequestDelete}
           onUpdate={handleUpdate}

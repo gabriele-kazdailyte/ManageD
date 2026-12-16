@@ -49,6 +49,8 @@ type BoardProps = {
   viewRef?: RefObject<BoardView | null>
   onDelete: (asset: AssetSnapshot) => void
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void
+  openFlowChartId?: string | null
+  onFlowChartEditorOpened?: (assetId: string) => void
 }
 
 const handleDragOver = (event: React.DragEvent<HTMLElement>) => event.preventDefault()
@@ -60,6 +62,7 @@ const DELETE_KEYS = ['Delete', 'Backspace']
 
 // Hides the "React Flow" link. Allowed by the MIT license; the authors ask commercial users who hide it to consider a Pro subscription.
 const PRO_OPTIONS = { hideAttribution: true }
+const NOOP = () => {}
 
 function Flow({
   workspaceId,
@@ -72,6 +75,8 @@ function Flow({
   onDrop,
   viewRef,
   containerRef,
+  openFlowChartId = null,
+  onFlowChartEditorOpened = NOOP,
 }: BoardProps & { containerRef: RefObject<HTMLElement | null> }) {
   useBoardCamera(containerRef)
 
@@ -96,8 +101,10 @@ function Flow({
     () => ({
       onDelete: (asset) => latest.current.onDelete(asset),
       onUpdate: (asset, delta) => latest.current.onUpdate(asset, delta),
+      openFlowChartId,
+      onFlowChartEditorOpened,
     }),
-    [],
+    [openFlowChartId, onFlowChartEditorOpened],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AssetNode>>((changes) => {

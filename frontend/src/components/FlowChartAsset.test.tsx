@@ -48,6 +48,42 @@ it('opens a maximized editor, adds shapes, and saves edited labels', async () =>
   })
 })
 
+it('opens immediately when created from the flowchart toolbar', () => {
+  const onEditorOpened = vi.fn()
+  render(
+    <FlowChartAsset
+      asset={asset}
+      isDeleting={false}
+      onDelete={() => {}}
+      onUpdate={() => {}}
+      openOnMount
+      onEditorOpened={onEditorOpened}
+    />,
+  )
+
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(asset.id)
+})
+
+it('shows saved shapes and connections in the workspace card preview', () => {
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [
+        { id: 'start', type: 'rectangle', text: 'Start', x: 100, y: 120 },
+        { id: 'finish', type: 'oval', text: 'Finish', x: 420, y: 120 },
+      ],
+      lines: [{ id: 'connection', from: 'start', to: 'finish', startArrow: false, endArrow: true, style: 'solid' }],
+    }),
+  }
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+
+  const preview = screen.getByRole('img', { name: 'Flow chart diagram preview' })
+  expect(preview.querySelectorAll('.flow-chart__preview-shape')).toHaveLength(2)
+  expect(preview.querySelectorAll('.flow-chart__preview-line')).toHaveLength(1)
+  expect(screen.queryByLabelText('Blank flow chart')).toBeNull()
+})
+
 it('connects shapes and exposes line style and arrow-end controls', () => {
   render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
@@ -72,6 +108,48 @@ it('connects shapes and exposes line style and arrow-end controls', () => {
   expect(line.getAttribute('stroke-dasharray')).toBe('12 8')
   expect(line.getAttribute('marker-start')).toBeNull()
   expect(line.getAttribute('marker-end')).toBeNull()
+})
+
+it('selects, moves, and deletes shapes using the keyboard', async () => {
+  vi.useFakeTimers()
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [
+        { id: 'start', type: 'rectangle', text: 'Start', x: 100, y: 120 },
+        { id: 'finish', type: 'oval', text: 'Finish', x: 420, y: 120 },
+      ],
+      lines: [{ id: 'connection', from: 'start', to: 'finish', startArrow: false, endArrow: true, style: 'solid' }],
+    }),
+  }
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+  const startShape = screen.getByRole('button', { name: 'rectangle shape' })
+  startShape.focus()
+  fireEvent.keyDown(startShape, { key: 'Enter' })
+  expect(startShape.getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.keyDown(startShape, { key: 'ArrowRight' })
+  expect(startShape.getAttribute('transform')).toBe('translate(110 120)')
+
+  fireEvent.keyDown(startShape, { key: 'Delete' })
+  expect(screen.queryByRole('button', { name: 'rectangle shape' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Connector line' })).toBeNull()
+
+  const finishShape = screen.getByRole('button', { name: 'oval shape' })
+  finishShape.focus()
+  fireEvent.keyDown(finishShape, { key: 'Backspace' })
+  expect(screen.queryByRole('button', { name: 'oval shape' })).toBeNull()
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
+  expect(savedDiagram.shapes).toEqual([])
+  expect(savedDiagram.lines).toEqual([])
 })
 
 it('resizes a selected shape and wraps and shrinks its text to fit', async () => {

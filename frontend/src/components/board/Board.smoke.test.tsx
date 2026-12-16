@@ -91,3 +91,38 @@ it('blocks board deletion while a modal editor is open and allows it otherwise',
   expect(handleBeforeDelete([node], onDelete)).toBe(false)
   expect(onDelete).toHaveBeenCalledExactlyOnceWith(chart)
 })
+
+it('opens a flowchart editor requested by the board after creation', () => {
+  const chart: AssetSnapshot = {
+    id: 'chart',
+    title: 'Flow Chart',
+    templateType: 'FlowChart',
+    x: 10,
+    y: 10,
+    sizeX: 0,
+    sizeY: 0,
+    zPos: 0,
+    items: [],
+    noteContent: '',
+  }
+  const onFlowChartEditorOpened = vi.fn()
+  render(
+    <div style={{ width: 800, height: 600 }}>
+      <Board
+        workspaceId="w"
+        assets={[chart]}
+        isLoading={false}
+        error={null}
+        deletingIds={new Set()}
+        onDrop={() => {}}
+        onDelete={() => {}}
+        onUpdate={() => {}}
+        openFlowChartId={chart.id}
+        onFlowChartEditorOpened={onFlowChartEditorOpened}
+      />
+    </div>,
+  )
+
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(onFlowChartEditorOpened).toHaveBeenCalledExactlyOnceWith(chart.id)
+})
