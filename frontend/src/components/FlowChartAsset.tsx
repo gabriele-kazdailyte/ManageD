@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { AssetDelta, AssetSnapshot } from '../api/assets'
+import FlowChartPreview from './FlowChartPreview'
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  DEFAULT_TEXT_SIZE,
+  EMPTY_DIAGRAM,
+  getTextLayout,
+  MAX_TEXT_SIZE,
+  MIN_SHAPE_HEIGHT,
+  MIN_SHAPE_WIDTH,
+  MIN_TEXT_SIZE,
+  parseDiagram,
+  shapeCenter,
+  shapeSize,
+  type Diagram,
+  type DiagramLine,
+  type DiagramShape,
+  type ShapeType,
+} from './flowChartModel'
 import './FlowChartAsset.css'
 
-type ShapeType = 'rectangle' | 'oval' | 'rhombus' | 'triangle'
-type DiagramShape = { id: string; type: ShapeType; text: string; x: number; y: number; width?: number; height?: number }
-type DiagramLine = {
-  id: string
-  from: string
-  to: string
-  startArrow: boolean
-  endArrow: boolean
-  style: 'solid' | 'dashed' | 'dotted'
-}
-type Diagram = { shapes: DiagramShape[]; lines: DiagramLine[] }
 type DiagramDraft = { assetId: string; sourceContent: string; diagram: Diagram; error: string | null; dirty: boolean }
 type FlowChartAssetProps = {
   asset: AssetSnapshot
@@ -24,59 +32,8 @@ type FlowChartAssetProps = {
   onEditorOpened?: (assetId: string) => void
 }
 
-const EMPTY_DIAGRAM: Diagram = { shapes: [], lines: [] }
-const CANVAS_WIDTH = 1200
-const CANVAS_HEIGHT = 720
-const MIN_SHAPE_WIDTH = 80
-const MIN_SHAPE_HEIGHT = 50
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`
 const noop = () => {}
-
-function parseDiagram(content: string): Diagram {
-  if (!content) {
-    return EMPTY_DIAGRAM
-  }
-  const parsed: unknown = JSON.parse(content)
-  if (!parsed || typeof parsed !== 'object' || !('shapes' in parsed) || !('lines' in parsed)) {
-    throw new Error('This flow chart has invalid saved data.')
-  }
-  const candidate = parsed as { shapes: unknown; lines: unknown }
-  if (
-    !Array.isArray(candidate.shapes) ||
-    !Array.isArray(candidate.lines) ||
-    !candidate.shapes.every((shape: unknown) =>
-      !!shape &&
-      typeof shape === 'object' &&
-      'id' in shape &&
-      typeof shape.id === 'string' &&
-      'type' in shape &&
-      ['rectangle', 'oval', 'rhombus', 'triangle'].includes(String(shape.type)) &&
-      'text' in shape &&
-      typeof shape.text === 'string' &&
-      'x' in shape &&
-      typeof shape.x === 'number' &&
-      'y' in shape &&
-      typeof shape.y === 'number') ||
-    !candidate.lines.every((line: unknown) =>
-      !!line &&
-      typeof line === 'object' &&
-      'id' in line &&
-      typeof line.id === 'string' &&
-      'from' in line &&
-      typeof line.from === 'string' &&
-      'to' in line &&
-      typeof line.to === 'string' &&
-      'startArrow' in line &&
-      typeof line.startArrow === 'boolean' &&
-      'endArrow' in line &&
-      typeof line.endArrow === 'boolean' &&
-      'style' in line &&
-      ['solid', 'dashed', 'dotted'].includes(String(line.style)))
-  ) {
-    throw new Error('This flow chart has invalid saved data.')
-  }
-  return candidate as Diagram
-}
 
 function createDraft(assetId: string, content: string): DiagramDraft {
   try {
@@ -108,6 +65,7 @@ function FlowChartAsset({
   const [selected, setSelected] = useState<string | null>(null)
   const [connectMode, setConnectMode] = useState(false)
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
+  const [fontSizeDraft, setFontSizeDraft] = useState<{ shapeId: string; value: string } | null>(null)
   const dragRef = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const resizeRef = useRef<{
     id: string
@@ -187,18 +145,17 @@ function FlowChartAsset({
     }))
   }
 
+  const updateShape = (id: string, change: Partial<DiagramShape>) => {
+    updateDiagram((current) => ({
+      ...current,
+      shapes: current.shapes.map((shape) => (shape.id === id ? { ...shape, ...change } : shape)),
+    }))
+  }
+
   const selectedShapeId = selected?.startsWith('shape:') ? selected.slice(6) : null
   const selectedLineId = selected?.startsWith('line:') ? selected.slice(5) : null
   const selectedShape = diagram.shapes.find((shape) => shape.id === selectedShapeId)
   const selectedLine = diagram.lines.find((line) => line.id === selectedLineId)
-  const shapeSize = (shape: DiagramShape) => ({
-    width: shape.width ?? (shape.type === 'rectangle' ? 180 : shape.type === 'triangle' ? 150 : 150),
-    height: shape.height ?? (shape.type === 'triangle' ? 100 : 80),
-  })
-  const center = (shape: DiagramShape) => {
-    const size = shapeSize(shape)
-    return { x: shape.x + size.width / 2, y: shape.y + size.height / 2 }
-  }
   const getCanvasPoint = (event: { clientX: number; clientY: number }) => {
     const rect = svgRef.current?.getBoundingClientRect()
     if (!rect) {
@@ -359,46 +316,6 @@ function FlowChartAsset({
       }))
     }
   }
-  const getTextLayout = (shape: DiagramShape, width: number, height: number) => {
-    const widthRatio = shape.type === 'rectangle' ? 0.82 : shape.type === 'oval' ? 0.66 : 0.58
-    const textWidth = Math.max(24, width * widthRatio)
-    const textHeight = Math.max(20, height * 0.62)
-    const wrapAt = Math.max(1, Math.floor(textWidth / (16 * 0.58)))
-    const lines: string[] = []
-    for (const paragraph of shape.text.split('\n')) {
-      const words = paragraph.split(/\s+/).filter(Boolean)
-      if (words.length === 0) {
-        lines.push('')
-        continue
-      }
-      let line = ''
-      for (const word of words) {
-        let remaining = word
-        while (remaining.length > wrapAt) {
-          const part = remaining.slice(0, wrapAt)
-          if (line) {
-            lines.push(line)
-            line = ''
-          }
-          lines.push(part)
-          remaining = remaining.slice(wrapAt)
-        }
-        const nextLine = line ? `${line} ${remaining}` : remaining
-        if (line && nextLine.length > wrapAt) {
-          lines.push(line)
-          line = remaining
-        } else {
-          line = nextLine
-        }
-      }
-      if (line) {
-        lines.push(line)
-      }
-    }
-    const fontSize = Math.min(16, textWidth / Math.max(1, ...lines.map((line) => line.length * 0.58)), textHeight / Math.max(1, lines.length * 1.2))
-    return { lines, fontSize: Math.max(6, fontSize) }
-  }
-
   return (
     <article className="flow-chart">
       <header className="flow-chart__header asset-drag-handle">
@@ -414,77 +331,7 @@ function FlowChartAsset({
           ×
         </button>
       </header>
-      {diagram.shapes.length === 0 ? (
-        <div className="flow-chart__blank nodrag" aria-label="Blank flow chart">
-          No shapes yet. Select Edit to build the flowchart.
-        </div>
-      ) : (
-        <svg
-          className="flow-chart__preview nodrag"
-          viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
-          role="img"
-          aria-label="Flow chart diagram preview"
-        >
-          <defs>
-            <marker id={`flow-preview-arrow-${asset.id}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
-            </marker>
-          </defs>
-          {diagram.lines.map((line) => {
-            const from = diagram.shapes.find((shape) => shape.id === line.from)
-            const to = diagram.shapes.find((shape) => shape.id === line.to)
-            if (!from || !to) {
-              return null
-            }
-            const start = center(from)
-            const end = center(to)
-            return (
-              <line
-                key={line.id}
-                x1={start.x}
-                y1={start.y}
-                x2={end.x}
-                y2={end.y}
-                className="flow-chart__preview-line"
-                strokeDasharray={line.style === 'dashed' ? '12 8' : line.style === 'dotted' ? '2 8' : undefined}
-                strokeLinecap={line.style === 'dotted' ? 'round' : undefined}
-                markerStart={line.startArrow ? `url(#flow-preview-arrow-${asset.id})` : undefined}
-                markerEnd={line.endArrow ? `url(#flow-preview-arrow-${asset.id})` : undefined}
-              />
-            )
-          })}
-          {diagram.shapes.map((shape) => {
-            const size = shapeSize(shape)
-            const textLayout = getTextLayout(shape, size.width, size.height)
-            return (
-              <g key={shape.id} className="flow-chart__preview-shape" transform={`translate(${shape.x} ${shape.y})`}>
-                {shape.type === 'oval' ? (
-                  <ellipse cx={size.width / 2} cy={size.height / 2} rx={size.width / 2} ry={size.height / 2} />
-                ) : shape.type === 'rhombus' ? (
-                  <polygon points={`${size.width / 2},0 ${size.width},${size.height / 2} ${size.width / 2},${size.height} 0,${size.height / 2}`} />
-                ) : shape.type === 'triangle' ? (
-                  <polygon points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`} />
-                ) : (
-                  <rect width={size.width} height={size.height} />
-                )}
-                <text
-                  x={size.width / 2}
-                  y={size.height / 2}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  fontSize={textLayout.fontSize}
-                >
-                  {textLayout.lines.map((line, index) => (
-                    <tspan key={`${index}-${line}`} x={size.width / 2} dy={index === 0 ? `${-(textLayout.lines.length - 1) * 0.6}em` : '1.2em'}>
-                      {line}
-                    </tspan>
-                  ))}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
-      )}
+      <FlowChartPreview assetId={asset.id} diagram={diagram} />
       {isOpen ? createPortal(
         <section className="flow-editor" role="dialog" aria-modal="true" aria-labelledby={`flow-title-${asset.id}`}>
           <header className="flow-editor__header">
@@ -540,8 +387,8 @@ function FlowChartAsset({
                 if (!from || !to) {
                   return null
                 }
-                const start = center(from)
-                const end = center(to)
+                const start = shapeCenter(from)
+                const end = shapeCenter(to)
                 return (
                   <line
                     key={line.id}
@@ -621,17 +468,71 @@ function FlowChartAsset({
             </svg>
             <aside className="flow-editor__properties" aria-label="Selection properties">
               {selectedShape ? (
-                <label>
-                  Shape text
-                  <input
-                    value={selectedShape.text}
-                    maxLength={200}
-                    onChange={(event) =>                     updateDiagram((current) => ({
-                      ...current,
-                      shapes: current.shapes.map((shape) => shape.id === selectedShape.id ? { ...shape, text: event.target.value } : shape),
-                    }))}
-                  />
-                </label>
+                <>
+                  <label>
+                    Shape text
+                    <input
+                      value={selectedShape.text}
+                      maxLength={200}
+                      onChange={(event) => updateShape(selectedShape.id, { text: event.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Text size
+                    <input
+                      type="range"
+                      min={MIN_TEXT_SIZE}
+                      max={MAX_TEXT_SIZE}
+                      step="1"
+                      value={selectedShape.fontSize ?? DEFAULT_TEXT_SIZE}
+                      aria-label="Text size"
+                      onChange={(event) => {
+                        const value = Number(event.target.value)
+                        setFontSizeDraft({ shapeId: selectedShape.id, value: String(value) })
+                        updateShape(selectedShape.id, { fontSize: value })
+                      }}
+                    />
+                    <input
+                      type="number"
+                      min={MIN_TEXT_SIZE}
+                      max={MAX_TEXT_SIZE}
+                      step="1"
+                      value={
+                        fontSizeDraft?.shapeId === selectedShape.id
+                          ? fontSizeDraft.value
+                          : String(selectedShape.fontSize ?? DEFAULT_TEXT_SIZE)
+                      }
+                      aria-label="Text size in pixels"
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setFontSizeDraft({ shapeId: selectedShape.id, value })
+                        const numericValue = Number(value)
+                        if (
+                          value !== '' &&
+                          Number.isFinite(numericValue) &&
+                          numericValue >= MIN_TEXT_SIZE &&
+                          numericValue <= MAX_TEXT_SIZE
+                        ) {
+                          const fontSize = Math.round(numericValue)
+                          setFontSizeDraft({ shapeId: selectedShape.id, value: String(fontSize) })
+                          updateShape(selectedShape.id, {
+                            fontSize,
+                          })
+                        }
+                      }}
+                      onBlur={(event) => {
+                        const value = event.target.value
+                        const numericValue = Number(value)
+                        const fontSize = value === '' || !Number.isFinite(numericValue)
+                          ? selectedShape.fontSize ?? DEFAULT_TEXT_SIZE
+                          : Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, Math.round(numericValue)))
+                        setFontSizeDraft({ shapeId: selectedShape.id, value: String(fontSize) })
+                        updateShape(selectedShape.id, { fontSize })
+                      }}
+                    />
+                    <output>{selectedShape.fontSize ?? DEFAULT_TEXT_SIZE}px</output>
+                  </label>
+                </>
               ) : null}
               {selectedLine ? (
                 <>

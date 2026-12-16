@@ -65,6 +65,29 @@ it('opens immediately when created from the flowchart toolbar', () => {
   expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(asset.id)
 })
 
+it('changes and saves the selected shape text size while keeping it within the shape', async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  fireEvent.change(screen.getByLabelText('Shape text'), { target: { value: 'OK' } })
+  fireEvent.change(screen.getByLabelText('Text size in pixels'), { target: { value: '32' } })
+
+  expect(screen.getByText('32px')).toBeTruthy()
+  expect((screen.getByLabelText('Text size') as HTMLInputElement).value).toBe('32')
+  expect(document.querySelector('.flow-editor__shape text')?.getAttribute('font-size')).toBe('32')
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"fontSize":32'),
+  })
+})
+
 it('shows saved shapes and connections in the workspace card preview', () => {
   const savedAsset: AssetSnapshot = {
     ...asset,

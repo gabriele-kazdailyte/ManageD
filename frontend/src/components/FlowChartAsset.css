@@ -241,6 +241,22 @@
   font-size: 13px;
 }
 
+.flow-editor__properties input[type="range"] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.flow-editor__properties input[type="number"] {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.flow-editor__properties output {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .flow-editor__properties p {
   font-size: 13px;
   overflow-wrap: anywhere;
