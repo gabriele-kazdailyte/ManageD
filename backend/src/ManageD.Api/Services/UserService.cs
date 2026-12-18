@@ -15,7 +15,7 @@ public class UserService : IUserService
     private const int SqliteConstraintError = 19;
     private readonly ManageDDbContext _dbContext;
     private readonly IPasswordHasher<User> _passwordHasher;
-        private readonly ILogger<UserService> _logger;
+    private readonly ILogger<UserService> _logger;
     // Shared by every instance: UserService is scoped, so a per-instance hash would be
     // computed during the login request and make unknown usernames slower than real ones.
     private static string? s_dummyHash;
