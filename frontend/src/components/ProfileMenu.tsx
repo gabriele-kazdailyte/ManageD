@@ -11,8 +11,10 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
   const { identity, logout } = useUser()
   const [isOpen, setIsOpen] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [logoutState, setLogoutState] = useState<'idle' | 'pending' | 'failed'>('idle')
   const containerRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const copyButtonRef = useRef<HTMLButtonElement>(null)
 
   const initial = identity.displayName.trim().charAt(0).toUpperCase() || 'U'
 
@@ -21,6 +23,9 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
     if (!isOpen) {
       return
     }
+
+    // Move focus into the popup, so keyboard and screen reader users start inside what just opened.
+    copyButtonRef.current?.focus()
 
     const handlePointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
@@ -65,6 +70,25 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
     }
   }
 
+  // On success the app switches to the login form and this menu goes away, so only a failure needs handling here.
+  const handleLogout = async () => {
+    setLogoutState('pending')
+
+    try {
+      await logout()
+    } catch {
+      setLogoutState('failed')
+    }
+  }
+
+  const toggleOpen = () => {
+    if (!isOpen) {
+      // An old failure message would be misleading the next time the menu opens.
+      setLogoutState('idle')
+    }
+    setIsOpen(!isOpen)
+  }
+
   return (
     <div className="profile-menu" ref={containerRef}>
       {isOpen ? (
@@ -80,7 +104,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
           <div className="profile-menu__section">
             <span className="profile-menu__label">Your user ID</span>
             <code className="profile-menu__id">{identity.userId}</code>
-            <button type="button" className="profile-menu__copy" onClick={handleCopyId}>
+            <button ref={copyButtonRef} type="button" className="profile-menu__copy" onClick={handleCopyId}>
               {copyState === 'copied' ? 'Copied!' : 'Copy ID'}
             </button>
             <p className="profile-menu__hint">
@@ -90,9 +114,19 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
             </p>
           </div>
 
-          <button type="button" className="profile-menu__logout" onClick={logout}>
-            Log out
+          <button
+            type="button"
+            className="profile-menu__logout"
+            onClick={handleLogout}
+            disabled={logoutState === 'pending'}
+          >
+            {logoutState === 'pending' ? 'Logging out…' : 'Log out'}
           </button>
+          {logoutState === 'failed' ? (
+            <p className="profile-menu__error" role="alert">
+              Couldn't log out, so you're still logged in. Check your connection and try again.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -100,7 +134,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
         ref={buttonRef}
         type="button"
         className={compact ? 'profile-menu__button profile-menu__button--compact' : 'profile-menu__button'}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={toggleOpen}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={compact ? `Profile: ${identity.displayName}` : undefined}

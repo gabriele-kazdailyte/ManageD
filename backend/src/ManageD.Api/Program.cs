@@ -6,6 +6,7 @@ using ManageD.Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,11 @@ builder.Services.AddControllers()
 
 builder.Services.AddDbContext<ManageDDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ManageDDbContext>("database");
+builder.Services.AddSingleton<AppMetrics>();
+builder.Services.AddMonitoring(builder.Configuration);
 
 builder.Services.AddScoped<IAssetStore, EfAssetStore>();
 builder.Services.AddScoped<IAssetService, AssetService>();
@@ -48,11 +54,13 @@ builder.Services.AddSingleton<IPresenceService, PresenceService>();
 
 var app = builder.Build();
 
-await using (var scope = app.Services.CreateAsyncScope())
+if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOnStartup)
 {
+    await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<ManageDDbContext>();
     await dbContext.Database.MigrateAsync();
 }
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -65,6 +73,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+app.MapHealthChecks("/health");
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
 

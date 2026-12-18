@@ -1,9 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Route, Routes, useNavigate } from 'react-router-dom'
+import DelayedLoading from './components/DelayedLoading'
 import Layout from './components/Layout'
-import { getUser } from './api/users'
-import { UserContext, clearStoredIdentity, persistIdentity, readStoredIdentity, toIdentity, type UserIdentity } from './context/UserContext'
+import { getMe, logout as endSession } from './api/users'
+import { UserContext, forgetSavedIdentity, toIdentity, type UserIdentity } from './context/UserContext'
 import LoginPage from './pages/LoginPage'
+import ServerUnreachablePage from './pages/ServerUnreachablePage'
 import WorkspacesPage from './pages/WorkspacesPage'
 import { WorkspaceListProvider } from './context/WorkspaceListContext'
 import './App.css'
@@ -12,60 +14,76 @@ import './App.css'
 // the workspace list light.
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'))
 
+// Who is logged in is decided by the server's session cookie, which the app can't read. So on start it asks.
+type Session =
+  | { status: 'loading' }
+  | { status: 'loggedOut' }
+  | { status: 'unreachable' }
+  | { status: 'loggedIn'; identity: UserIdentity }
+
 function App() {
-  const [identity, setIdentity] = useState<UserIdentity | null>(() => readStoredIdentity())
+  const [session, setSession] = useState<Session>({ status: 'loading' })
+  // Bumped by "Try again" to run the session check once more.
+  const [checkCount, setCheckCount] = useState(0)
   const navigate = useNavigate()
 
-  const logout = useCallback(() => {
-    clearStoredIdentity()
-    setIdentity(null)
+  useEffect(() => {
+    forgetSavedIdentity()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getMe(controller.signal)
+      .then((user) => {
+        setSession(user ? { status: 'loggedIn', identity: toIdentity(user) } : { status: 'loggedOut' })
+      })
+      .catch(() => {
+        // A cancelled check (the effect re-ran) isn't a failure; anything else means the server couldn't answer.
+        if (!controller.signal.aborted) {
+          setSession({ status: 'unreachable' })
+        }
+      })
+
+    return () => controller.abort()
+  }, [checkCount])
+
+  const retry = useCallback(() => {
+    setSession({ status: 'loading' })
+    setCheckCount((count) => count + 1)
+  }, [])
+
+  const handleLoggedIn = useCallback((identity: UserIdentity) => {
+    setSession({ status: 'loggedIn', identity })
+  }, [])
+
+  // Throws when the server couldn't end the session. The user then stays logged in on screen too: showing the
+  // login form while the cookie still works would let the next person on a shared computer reload into the account.
+  const logout = useCallback(async () => {
+    await endSession()
+
+    setSession({ status: 'loggedOut' })
     // Back to "/", so whoever logs in next doesn't land on a workspace they may not belong to.
     navigate('/', { replace: true })
   }, [navigate])
 
-  useEffect(() => {
-    if (identity) {
-      persistIdentity(identity)
-    }
-  }, [identity])
-
-  // The saved user can go stale: the account may be gone (for example after the database was reset), or its
-  // names may have changed. Ask the server once per user and log out if it no longer exists.
-  const userId = identity?.userId
-  useEffect(() => {
-    if (!userId) {
-      return
-    }
-
-    const controller = new AbortController()
-
-    getUser(userId, controller.signal)
-      .then((user) => {
-        if (!user) {
-          logout()
-          return
-        }
-
-        const fresh = toIdentity(user)
-        // Only replace it when something changed, so the app doesn't re-render for nothing.
-        setIdentity((current) =>
-          current && current.username === fresh.username && current.displayName === fresh.displayName ? current : fresh,
-        )
-      })
-      .catch(() => {
-        // The server couldn't be reached (or the request was cancelled). Keep the saved user rather than
-        // logging out just because the backend is down.
-      })
-
-    return () => controller.abort()
-  }, [userId, logout])
-
-  if (!identity) {
-    return <LoginPage onLoggedIn={setIdentity} />
+  // Not the login form, so someone who is already logged in doesn't see it flash.
+  if (session.status === 'loading') {
+    return <DelayedLoading />
   }
 
+  if (session.status === 'unreachable') {
+    return <ServerUnreachablePage onRetry={retry} />
+  }
+
+  if (session.status === 'loggedOut') {
+    return <LoginPage onLoggedIn={handleLoggedIn} />
+  }
+
+  const { identity } = session
+
   return (
-    <UserContext.Provider value={{ identity, setIdentity, logout }}>
+    <UserContext.Provider value={{ identity, logout }}>
       <WorkspaceListProvider key={identity.userId}>
         <Routes>
           <Route element={<Layout />}>

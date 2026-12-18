@@ -14,6 +14,7 @@ public class WorkspaceHub : Hub
     private readonly IPresenceService _presenceService;
     private readonly IAssetLocks _locks;
     private readonly IPresetCatalog _presets;
+    private readonly AppMetrics _metrics;
 
     public WorkspaceHub(
         IWorkspaceService workspaceService,
@@ -21,7 +22,8 @@ public class WorkspaceHub : Hub
         IAssetService assetService,
         IPresenceService presenceService,
         IAssetLocks locks,
-        IPresetCatalog presets)
+        IPresetCatalog presets,
+        AppMetrics metrics)
     {
         _workspaceService = workspaceService;
         _userService = userService;
@@ -29,6 +31,13 @@ public class WorkspaceHub : Hub
         _presenceService = presenceService;
         _locks = locks;
         _presets = presets;
+        _metrics = metrics;
+    }
+
+    public override async Task OnConnectedAsync()
+    {
+        _metrics.ConnectionOpened();
+        await base.OnConnectedAsync();
     }
 
     public async Task<WorkspaceState> JoinWorkspace(Guid workspaceId, Guid userId)
@@ -132,6 +141,7 @@ public class WorkspaceHub : Hub
 
             if (!applied.IsEmpty)
             {
+                _metrics.EditSaved();
                 await Clients.Group(GroupName(workspaceId)).SendAsync("AssetUpdated", new AssetUpdatedEvent(assetId, applied));
             }
         }, Context.ConnectionAborted);
@@ -157,6 +167,8 @@ public class WorkspaceHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        _metrics.ConnectionClosed();
+
         var leftWorkspaces = await _presenceService.LeaveAllAsync(Context.ConnectionId);
 
         foreach (var left in leftWorkspaces.Where(result => result.WasLastConnectionForUser))
