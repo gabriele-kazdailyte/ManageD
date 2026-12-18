@@ -202,8 +202,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         setOpenEditorAssetId(createdAssetId)
       }
     }).catch((createError: unknown) => {
-      if (definition.openOnCreate) {
-      }
       setActionError(createError instanceof Error
         ? createError.message
         : `Could not create the ${definition.toolbarLabel.toLowerCase()}.`)

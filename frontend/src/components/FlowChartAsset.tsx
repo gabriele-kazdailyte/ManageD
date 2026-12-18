@@ -29,8 +29,9 @@ export default function FlowChartAsset({
 
   useEffect(() => {
     if (openOnMount) {
-      setIsOpen(true)
+      const timeoutId = window.setTimeout(() => setIsOpen(true), 0)
       onEditorOpened(asset.id)
+      return () => window.clearTimeout(timeoutId)
     }
   }, [asset.id, onEditorOpened, openOnMount])
 
