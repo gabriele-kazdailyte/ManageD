@@ -1,12 +1,14 @@
 import type { Node } from '@xyflow/react'
 import type { AssetDelta, AssetSnapshot } from '../../api/assets'
+import { getAssetCardDefinition } from '../assetRegistry'
 
 export type AssetNodeData = {
   asset: AssetSnapshot
   isDeleting: boolean
+  openEditorOnMount: boolean
 }
 
-export type AssetNode = Node<AssetNodeData, 'todo' | 'note' | 'flowChart'>
+export type AssetNode = Node<AssetNodeData, string>
 
 export const DRAG_HANDLE_SELECTOR = '.asset-drag-handle'
 
@@ -48,6 +50,7 @@ export function assetsToNodes(
   assets: readonly AssetSnapshot[],
   deletingIds: ReadonlySet<string>,
   previous: readonly AssetNode[] = [],
+  openEditorAssetId: string | null = null,
 ): AssetNode[] {
   const slots = fallbackSlots(assets)
   const previousById = new Map(previous.map((node) => [node.id, node]))
@@ -63,7 +66,7 @@ export function assetsToNodes(
     const position = isBeingChanged && before ? before.position : (savedPosition ?? slots.get(asset.id) ?? { x: 0, y: 0 })
 
     const isDeleting = deletingIds.has(asset.id)
-    const type = asset.templateType === 'Note' ? 'note' : asset.templateType === 'FlowChart' ? 'flowChart' : 'todo'
+    const type = getAssetCardDefinition(asset.templateType).nodeType
 
     // 0 means auto size: no width/height, so the card sizes itself.
     const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? asset.sizeX : undefined
@@ -76,6 +79,7 @@ export function assetsToNodes(
       before.type === type &&
       before.data.asset === asset &&
       before.data.isDeleting === isDeleting &&
+      before.data.openEditorOnMount === (openEditorAssetId === asset.id) &&
       before.position.x === position.x &&
       before.position.y === position.y &&
       before.width === width &&
@@ -91,7 +95,7 @@ export function assetsToNodes(
       position,
       zIndex,
       dragHandle: DRAG_HANDLE_SELECTOR,
-      data: { asset, isDeleting },
+      data: { asset, isDeleting, openEditorOnMount: openEditorAssetId === asset.id },
     }
     if (width !== undefined) {
       node.width = width

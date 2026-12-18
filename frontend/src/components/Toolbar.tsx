@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PresetInfo } from '../api/assets'
+import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from './assetRegistry'
 import TodoList from './TodoList'
 import './Toolbar.css'
 
@@ -10,6 +11,7 @@ type ToolbarProps = {
   onPresetChange: (presetName: string | null) => void
   onCreateNote: () => void
   onCreateFlowChart: () => void
+  onCreateAsset?: (definition: AssetCardDefinition) => void
 }
 
 function Toolbar({
@@ -19,6 +21,7 @@ function Toolbar({
   onPresetChange,
   onCreateNote,
   onCreateFlowChart,
+  onCreateAsset,
 }: ToolbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const blockRef = useRef<HTMLDivElement>(null)
@@ -51,6 +54,10 @@ function Toolbar({
     onPresetChange(presetName)
     setIsMenuOpen(false)
   }
+  const legacyActions = new Map([
+    ['note', onCreateNote],
+    ['flowChart', onCreateFlowChart],
+  ])
 
   return (
     <div className="toolbar" aria-label="Toolbar">
@@ -83,8 +90,16 @@ function Toolbar({
             </ul>
           ) : null}
         </div>
-        <TodoList label="Sticky Note" type="application/sticky-note" onClick={onCreateNote} />
-        <TodoList label="Flow Chart" type="application/flow-chart" onClick={onCreateFlowChart} />
+        {ASSET_CARD_REGISTRY.filter((definition) => !definition.supportsPresets).map((definition) => (
+          <TodoList
+            key={definition.templateType}
+            label={definition.toolbarLabel}
+            type={definition.dragMime}
+            onClick={() => onCreateAsset
+              ? onCreateAsset(definition)
+              : legacyActions.get(definition.toolbarAction ?? '')?.()}
+          />
+        ))}
       </div>
     </div>
   )

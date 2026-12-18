@@ -9,6 +9,7 @@ import MembersPanel from '../components/MembersPanel'
 import OnlineViewers from '../components/OnlineViewers'
 import { useWorkspace } from '../context/WorkspaceContext'
 import { WorkspaceProvider } from '../context/WorkspaceProvider'
+import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from '../components/assetRegistry'
 import '../components/DeleteConfirmation.css'
 import './WorkspacePage.css'
 
@@ -42,28 +43,12 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
-  const [openFlowChartId, setOpenFlowChartId] = useState<string | null>(null)
-  const pendingFlowChartOpen = useRef(false)
-  const knownAssetIds = useRef(new Set(assets.map((asset) => asset.id)))
+  const [openEditorAssetId, setOpenEditorAssetId] = useState<string | null>(null)
 
   const assetToDelete = deleteTargetId ? assets.find((asset) => asset.id === deleteTargetId) ?? null : null
 
-  useEffect(() => {
-    const newFlowCharts = assets.filter(
-      (asset) => asset.templateType === 'FlowChart' && !knownAssetIds.current.has(asset.id),
-    )
-    for (const asset of assets) {
-      knownAssetIds.current.add(asset.id)
-    }
-
-    if (pendingFlowChartOpen.current && newFlowCharts.length > 0) {
-      setOpenFlowChartId(newFlowCharts[0].id)
-      pendingFlowChartOpen.current = false
-    }
-  }, [assets])
-
-  const handleFlowChartEditorOpened = useCallback((assetId: string) => {
-    setOpenFlowChartId((current) => current === assetId ? null : current)
+  const handleEditorOpened = useCallback((assetId: string) => {
+    setOpenEditorAssetId((current) => current === assetId ? null : current)
   }, [])
 
   const statusMessage =
@@ -153,18 +138,18 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
     event.preventDefault()
 
     // dataTransfer can only be read while the drop event is being handled, so before any await.
-    const todoLabel = event.dataTransfer.getData('application/todo-list')
-    const noteLabel = event.dataTransfer.getData('application/sticky-note')
-    const flowChartLabel = event.dataTransfer.getData('application/flow-chart')
-    const templateType = noteLabel ? 'Note' : flowChartLabel ? 'FlowChart' : 'Todo'
-    const label = noteLabel || flowChartLabel || todoLabel
-    if (!label) {
+    const draggedType = ASSET_CARD_REGISTRY
+      .map((definition) => ({ definition, label: event.dataTransfer.getData(definition.dragMime) }))
+      .find(({ label }) => Boolean(label))
+    if (!draggedType) {
       return
     }
+    const { definition, label } = draggedType
+    const templateType = definition.templateType
 
     try {
       // The new asset shows up when the server's AssetCreated event arrives.
-      await createAsset(label, templateType === 'Todo' ? selectedPreset : null, templateType, position)
+      await createAsset(label, definition.supportsPresets ? selectedPreset : null, templateType, position)
       setActionError(null)
     } catch (createError) {
       setActionError(createError instanceof Error ? createError.message : 'Could not create the asset.')
@@ -205,6 +190,25 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         setActionError(updateError instanceof Error ? updateError.message : 'Could not save the change.')
       })
   }, [updateAsset])
+
+  const handleCreateAsset = useCallback((definition: AssetCardDefinition) => {
+    createAsset(
+      definition.defaultTitle,
+      definition.supportsPresets ? selectedPreset : null,
+      definition.templateType,
+      boardViewRef.current?.getNewCardPosition(),
+    ).then((createdAssetId) => {
+      if (definition.openOnCreate) {
+        setOpenEditorAssetId(createdAssetId)
+      }
+    }).catch((createError: unknown) => {
+      if (definition.openOnCreate) {
+      }
+      setActionError(createError instanceof Error
+        ? createError.message
+        : `Could not create the ${definition.toolbarLabel.toLowerCase()}.`)
+    })
+  }, [createAsset, selectedPreset])
 
   const handleRequestDelete = (asset: AssetSnapshot) => {
     if (skipDeleteConfirmation) {
@@ -258,19 +262,9 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         presets={presets}
         selectedPreset={selectedPreset}
         onPresetChange={setSelectedPreset}
-        onCreateNote={() => {
-          // At the center of what the viewer is looking at, or the default spot if the board isn't shown
-          createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-            setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
-          )
-        }}
-        onCreateFlowChart={() => {
-          pendingFlowChartOpen.current = true
-          createAsset('Flow Chart', null, 'FlowChart', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) => {
-            pendingFlowChartOpen.current = false
-            setActionError(createError instanceof Error ? createError.message : 'Could not create the flow chart.')
-          })
-        }}
+        onCreateNote={() => {}}
+        onCreateFlowChart={() => {}}
+        onCreateAsset={handleCreateAsset}
       />
       {activeView === 'calendar' ? (
         <>
@@ -287,8 +281,8 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           error={actionError ?? workspaceError ?? statusMessage}
           deletingIds={deletingIds}
           viewRef={boardViewRef}
-          openFlowChartId={openFlowChartId}
-          onFlowChartEditorOpened={handleFlowChartEditorOpened}
+          openEditorAssetId={openEditorAssetId}
+          onEditorOpened={handleEditorOpened}
           onDrop={handleDrop}
           onDelete={handleRequestDelete}
           onUpdate={handleUpdate}

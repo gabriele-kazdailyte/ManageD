@@ -49,8 +49,8 @@ type BoardProps = {
   viewRef?: RefObject<BoardView | null>
   onDelete: (asset: AssetSnapshot) => void
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void
-  openFlowChartId?: string | null
-  onFlowChartEditorOpened?: (assetId: string) => void
+  openEditorAssetId?: string | null
+  onEditorOpened?: (assetId: string) => void
 }
 
 const handleDragOver = (event: React.DragEvent<HTMLElement>) => event.preventDefault()
@@ -75,20 +75,21 @@ function Flow({
   onDrop,
   viewRef,
   containerRef,
-  openFlowChartId = null,
-  onFlowChartEditorOpened = NOOP,
+  openEditorAssetId = null,
+  onEditorOpened = NOOP,
 }: BoardProps & { containerRef: RefObject<HTMLElement | null> }) {
   useBoardCamera(containerRef)
 
   const [model, setModel] = useState(() => ({
     assets,
     deletingIds,
-    nodes: assetsToNodes(assets, deletingIds),
+    openEditorAssetId,
+    nodes: assetsToNodes(assets, deletingIds, [], openEditorAssetId),
   }))
   let nodes = model.nodes
-  if (model.assets !== assets || model.deletingIds !== deletingIds) {
-    nodes = assetsToNodes(assets, deletingIds, model.nodes)
-    setModel({ assets, deletingIds, nodes })
+  if (model.assets !== assets || model.deletingIds !== deletingIds || model.openEditorAssetId !== openEditorAssetId) {
+    nodes = assetsToNodes(assets, deletingIds, model.nodes, openEditorAssetId)
+    setModel({ assets, deletingIds, openEditorAssetId, nodes })
   }
 
   // The node components get actions through context. Keeping the latest callbacks in refs makes the
@@ -101,10 +102,9 @@ function Flow({
     () => ({
       onDelete: (asset) => latest.current.onDelete(asset),
       onUpdate: (asset, delta) => latest.current.onUpdate(asset, delta),
-      openFlowChartId,
-      onFlowChartEditorOpened,
+      onEditorOpened,
     }),
-    [openFlowChartId, onFlowChartEditorOpened],
+    [onEditorOpened],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AssetNode>>((changes) => {

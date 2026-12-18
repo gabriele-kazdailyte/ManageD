@@ -120,9 +120,9 @@ export function WorkspaceProvider({ workspaceId, children }: WorkspaceProviderPr
 
       try {
         if (position) {
-          await connection.invoke('CreateAssetAt', workspaceId, title, templateType, presetName, position.x, position.y)
+          return await connection.invoke<string>('CreateAssetAt', workspaceId, title, templateType, presetName, position.x, position.y)
         } else {
-          await connection.invoke('CreateAsset', workspaceId, title, templateType, presetName)
+          return await connection.invoke<string>('CreateAsset', workspaceId, title, templateType, presetName)
         }
       } catch (invokeError) {
         throw new Error(hubErrorMessage(invokeError, 'Could not create the asset.'), { cause: invokeError })

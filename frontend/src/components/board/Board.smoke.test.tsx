@@ -105,7 +105,7 @@ it('opens a flowchart editor requested by the board after creation', () => {
     items: [],
     noteContent: '',
   }
-  const onFlowChartEditorOpened = vi.fn()
+  const onEditorOpened = vi.fn()
   render(
     <div style={{ width: 800, height: 600 }}>
       <Board
@@ -117,12 +117,12 @@ it('opens a flowchart editor requested by the board after creation', () => {
         onDrop={() => {}}
         onDelete={() => {}}
         onUpdate={() => {}}
-        openFlowChartId={chart.id}
-        onFlowChartEditorOpened={onFlowChartEditorOpened}
+        openEditorAssetId={chart.id}
+        onEditorOpened={onEditorOpened}
       />
     </div>,
   )
 
   expect(screen.getByRole('dialog')).toBeTruthy()
-  expect(onFlowChartEditorOpened).toHaveBeenCalledExactlyOnceWith(chart.id)
+  expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(chart.id)
 })
