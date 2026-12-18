@@ -16,7 +16,8 @@ public static class MonitoringSetup
                 .AddRuntimeInstrumentation()
                 .AddMeter(AppMetrics.MeterName))
             .WithTracing(tracing => tracing
-                .AddAspNetCoreInstrumentation());
+                .AddAspNetCoreInstrumentation())
+            .WithLogging(_ => { }, options => options.IncludeFormattedMessage = true);
 
         if (!string.IsNullOrWhiteSpace(configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
