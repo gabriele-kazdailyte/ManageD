@@ -1,0 +1,346 @@
+/* ---------- v2: the screens and states v1 left alone. Same type scale and shapes as v1. ---------- */
+
+/* Calendar */
+.pw-root[data-look='figui'] .pw-calendar {
+  padding-top: 0;
+}
+.pw-cal {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 28px 28px;
+}
+.pw-cal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.pw-cal__title {
+  margin: 0;
+  min-width: 190px;
+  font-family: var(--f-display);
+  font-size: var(--t-display-sm, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.pw-cal__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pw-cal__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-cap, 12px);
+  color: #52525b;
+}
+.pw-cal__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pw-cal__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: #a1a1aa;
+}
+.pw-cal__dot[data-status='on-time'] {
+  background: #22c55e;
+}
+.pw-cal__dot[data-status='late'] {
+  background: #f59e0b;
+}
+.pw-cal__dot[data-status='missed'] {
+  background: #ef4444;
+}
+.pw-cal__dot[data-status='pending'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px #a1a1aa;
+}
+.pw-cal__grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto repeat(6, minmax(0, 1fr));
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(24, 24, 27, 0.06), 0 2px 4px rgba(24, 24, 27, 0.05), 0 14px 28px -10px rgba(24, 24, 27, 0.2);
+  overflow: hidden;
+}
+.pw-cal__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 0;
+}
+.pw-cal__weekday {
+  padding: 10px 12px;
+  font-size: var(--t-cap, 12px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #52525b;
+  border-bottom: 1px solid rgba(24, 24, 27, 0.08);
+}
+.pw-cal__day {
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid rgba(24, 24, 27, 0.06);
+  border-bottom: 1px solid rgba(24, 24, 27, 0.06);
+  overflow: hidden;
+}
+.pw-cal__week:last-child .pw-cal__day {
+  border-bottom: 0;
+}
+.pw-cal__day:nth-child(7n) {
+  border-right: 0;
+}
+.pw-cal__day[data-outside] {
+  background: rgba(24, 24, 27, 0.025);
+}
+.pw-cal__day[data-outside] .pw-cal__date {
+  color: #a1a1aa;
+}
+.pw-cal__date {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--t-body, 14px);
+  font-weight: 600;
+}
+.pw-cal__day[data-today] .pw-cal__date {
+  background: #18181b;
+  color: #fff;
+}
+.pw-cal__events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+.pw-cal__event {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--hue-bg);
+  color: var(--hue-ink);
+  font-size: var(--t-cap, 12px);
+  font-weight: 500;
+  cursor: default;
+}
+.pw-cal__event:focus-visible,
+.pw-cal__more:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 1px;
+}
+.pw-cal__event[data-done] .pw-cal__text {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--hue-ink) 40%, transparent);
+  color: color-mix(in srgb, var(--hue-ink) 70%, transparent);
+}
+.pw-cal__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pw-cal__more {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #52525b;
+  font: inherit;
+  font-size: var(--t-cap, 12px);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pw-cal__more:hover {
+  background: rgba(24, 24, 27, 0.06);
+}
+.pw-cal__morelist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pw-cal__empty {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-body, 14px);
+  color: #52525b;
+  text-wrap: pretty;
+}
+
+/* Board: empty, loading, and status banner */
+.pw-board__overlay--skeleton {
+  flex-direction: column;
+  align-items: center;
+  width: 260px;
+  height: auto;
+  margin: auto;
+  inset: 0;
+  bottom: auto;
+  top: 96px;
+  background: none;
+}
+.pw-board__empty {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.pw-empty {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 32px 28px;
+  border-radius: 28px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 1px 0 rgba(24, 24, 27, 0.06), 0 2px 4px rgba(24, 24, 27, 0.05), 0 14px 28px -10px rgba(24, 24, 27, 0.2);
+}
+.pw-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 18px;
+  background: #6aa9ff;
+  color: #0f2f63;
+}
+.pw-empty h2 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: var(--t-title, 18px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pw-empty p {
+  margin: 0 0 12px;
+  font-size: var(--t-body, 14px);
+  color: #52525b;
+  text-wrap: pretty;
+}
+.pw-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.pw-banner {
+  position: absolute;
+  z-index: 7;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: var(--t-body, 14px);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.06), 0 8px 20px -6px rgba(24, 24, 27, 0.25);
+}
+.pw-banner--warn {
+  background: #fff4cc;
+  color: #5a4600;
+}
+.pw-banner--error {
+  background: #ffe4e4;
+  color: #7f1d1d;
+}
+
+/* Board: visible resize handles on the selected card */
+.pw-root[data-look='figui'] .pw-board .react-flow__resize-control.handle {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #18181b;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.25);
+}
+.pw-root[data-look='figui'] .pw-board .react-flow__node.selected .pw-card {
+  outline: 2px dashed #18181b;
+  outline-offset: 5px;
+  box-shadow: var(--card-shadow);
+}
+.pw-root[data-look='figui'] .pw-board .react-flow__minimap {
+  border-radius: 16px;
+}
+
+/* Small screens: the sidebar is the icon rail, and the top bar sheds the least important pieces */
+@media (max-width: 900px) {
+  .pw-root[data-look='figui'] .pw-bar--fig {
+    gap: 10px;
+    padding: 0 12px;
+  }
+  .pw-root[data-look='figui'] .pw-bar--fig .pw-name {
+    max-width: 180px;
+  }
+  .pw-cal {
+    padding: 16px;
+  }
+  .pw-cal__legend {
+    margin-left: 0;
+  }
+}
+@media (max-width: 720px) {
+  .pw-root[data-look='figui'] .pw-presence,
+  .pw-root[data-look='figui'] .pw-bar__divider,
+  .pw-root[data-look='figui'] .pw-sharegroup .pw-members__stack {
+    display: none;
+  }
+  .pw-root[data-look='figui'] .pw-sharegroup .mantine-Button-label {
+    display: none;
+  }
+  .pw-root[data-look='figui'] .pw-sharegroup .mantine-Button-section {
+    margin: 0;
+  }
+  .pw-root[data-look='figui'] .pw-bar--fig .pw-name {
+    max-width: 120px;
+  }
+  .pw-cal__weekday {
+    padding: 8px 4px;
+    text-align: center;
+  }
+  .pw-cal__event .pw-cal__text {
+    display: none;
+  }
+  .pw-cal__event {
+    min-height: 10px;
+    padding: 0 4px;
+  }
+  .pw-ov[data-look='figui'] .pw-ov__inner {
+    padding: 32px 20px 72px;
+  }
+}

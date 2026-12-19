@@ -13,6 +13,10 @@ import './App.css'
 // The workspace page pulls in React Flow, the largest dependency. Loading it on demand keeps the login page and
 // the workspace list light.
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'))
+// PROTO-WORKSPACE-START (throwaway design exploration; revert with the matching END fence)
+const ProtoWorkspace = import.meta.env.DEV ? lazy(() => import('./proto/workspace/ProtoWorkspace')) : null
+const ProtoAuth = import.meta.env.DEV ? lazy(() => import('./proto/workspace/ProtoAuth')) : null
+// PROTO-WORKSPACE-END
 
 // Who is logged in is decided by the server's session cookie, which the app can't read. So on start it asks.
 type Session =
@@ -86,6 +90,28 @@ function App() {
     <UserContext.Provider value={{ identity, logout }}>
       <WorkspaceListProvider key={identity.userId}>
         <Routes>
+          {/* PROTO-WORKSPACE-START */}
+          {ProtoWorkspace ? (
+            <Route
+              path="/proto/workspace/:workspaceId?"
+              element={
+                <Suspense fallback={null}>
+                  <ProtoWorkspace />
+                </Suspense>
+              }
+            />
+          ) : null}
+          {ProtoAuth ? (
+            <Route
+              path="/proto/auth"
+              element={
+                <Suspense fallback={null}>
+                  <ProtoAuth />
+                </Suspense>
+              }
+            />
+          ) : null}
+          {/* PROTO-WORKSPACE-END */}
           <Route element={<Layout />}>
             <Route path="/" element={<WorkspacesPage />} />
             <Route
