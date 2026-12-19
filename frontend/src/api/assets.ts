@@ -1,5 +1,5 @@
 // Mirrors the backend's response records (see docs/api-contract.md).
-export type TemplateType = 'Todo' | 'Note'
+export type TemplateType = 'Todo' | 'Note' | 'FlowChart'
 
 export type TodoItem = {
   id: string

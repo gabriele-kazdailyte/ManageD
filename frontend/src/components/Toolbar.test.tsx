@@ -11,18 +11,18 @@ const presets: PresetInfo[] = [
 
 function setup(props: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
   const onPresetChange = vi.fn()
-  const onCreateNote = vi.fn()
+  const onCreateAsset = vi.fn()
   const user = userEvent.setup()
   render(
     <Toolbar
       presets={presets}
       selectedPreset={null}
       onPresetChange={onPresetChange}
-      onCreateNote={onCreateNote}
+      onCreateAsset={onCreateAsset}
       {...props}
     />,
   )
-  return { onPresetChange, onCreateNote, user }
+  return { onPresetChange, onCreateAsset, user }
 }
 
 const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List block' })
@@ -30,11 +30,12 @@ const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List 
 afterEach(cleanup)
 
 describe('Toolbar', () => {
-  it('shows a todo list block and a sticky note block', () => {
+  it('shows todo list, sticky note, and flow chart blocks', () => {
     setup()
 
     expect(todoBlock()).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Draggable Sticky Note block' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Draggable Flow Chart block' })).toBeTruthy()
   })
 
   it('uses the label it is given for the list block', () => {
@@ -146,11 +147,11 @@ describe('Toolbar', () => {
   })
 
   it('creates a note when the sticky note block is clicked', async () => {
-    const { user, onCreateNote } = setup()
+    const { user, onCreateAsset } = setup()
 
     await user.click(screen.getByRole('button', { name: 'Draggable Sticky Note block' }))
 
-    expect(onCreateNote).toHaveBeenCalledTimes(1)
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'Note' }))
   })
 
   it('drags the sticky note block as a note', () => {
@@ -163,5 +164,25 @@ describe('Toolbar', () => {
     fireEvent(block, event)
 
     expect(dataTransfer.setData).toHaveBeenCalledWith('application/sticky-note', 'Sticky Note')
+  })
+
+  it('creates a flow chart when its block is clicked', async () => {
+    const { user, onCreateAsset } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Draggable Flow Chart block' }))
+
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'FlowChart' }))
+  })
+
+  it('drags the flow chart block as a flow chart', () => {
+    setup()
+    const block = screen.getByRole('button', { name: 'Draggable Flow Chart block' })
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+
+    const event = createEvent.dragStart(block)
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+    fireEvent(block, event)
+
+    expect(dataTransfer.setData).toHaveBeenCalledWith('application/flow-chart', 'Flow Chart')
   })
 })

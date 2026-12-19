@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PresetInfo } from '../api/assets'
+import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from './assetRegistry'
 import TodoList from './TodoList'
 import './Toolbar.css'
 
@@ -8,7 +9,7 @@ type ToolbarProps = {
   presets: PresetInfo[]
   selectedPreset: string | null
   onPresetChange: (presetName: string | null) => void
-  onCreateNote: () => void
+  onCreateAsset: (definition: AssetCardDefinition) => void
 }
 
 function Toolbar({
@@ -16,7 +17,7 @@ function Toolbar({
   presets,
   selectedPreset,
   onPresetChange,
-  onCreateNote,
+  onCreateAsset,
 }: ToolbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const blockRef = useRef<HTMLDivElement>(null)
@@ -49,7 +50,6 @@ function Toolbar({
     onPresetChange(presetName)
     setIsMenuOpen(false)
   }
-
   return (
     <div className="toolbar" aria-label="Toolbar">
       <div className="toolbar__dropzone" aria-label="Toolbar drop zone">
@@ -81,7 +81,14 @@ function Toolbar({
             </ul>
           ) : null}
         </div>
-        <TodoList label="Sticky Note" type="application/sticky-note" onClick={onCreateNote} />
+        {ASSET_CARD_REGISTRY.filter((definition) => !definition.supportsPresets).map((definition) => (
+          <TodoList
+            key={definition.templateType}
+            label={definition.toolbarLabel}
+            type={definition.dragMime}
+            onClick={() => onCreateAsset(definition)}
+          />
+        ))}
       </div>
     </div>
   )

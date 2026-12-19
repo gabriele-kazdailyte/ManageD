@@ -9,6 +9,7 @@ import MembersPanel from '../components/MembersPanel'
 import OnlineViewers from '../components/OnlineViewers'
 import { useWorkspace } from '../context/WorkspaceContext'
 import { WorkspaceProvider } from '../context/WorkspaceProvider'
+import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from '../components/assetRegistry'
 import '../components/DeleteConfirmation.css'
 import './WorkspacePage.css'
 
@@ -42,8 +43,13 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
+  const [openEditorAssetId, setOpenEditorAssetId] = useState<string | null>(null)
 
   const assetToDelete = deleteTargetId ? assets.find((asset) => asset.id === deleteTargetId) ?? null : null
+
+  const handleEditorOpened = useCallback((assetId: string) => {
+    setOpenEditorAssetId((current) => current === assetId ? null : current)
+  }, [])
 
   const statusMessage =
     connectionStatus === 'reconnecting'
@@ -132,17 +138,18 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
     event.preventDefault()
 
     // dataTransfer can only be read while the drop event is being handled, so before any await.
-    const todoLabel = event.dataTransfer.getData('application/todo-list')
-    const noteLabel = event.dataTransfer.getData('application/sticky-note')
-    const templateType = noteLabel ? 'Note' : 'Todo'
-    const label = noteLabel || todoLabel
-    if (!label) {
+    const draggedType = ASSET_CARD_REGISTRY
+      .map((definition) => ({ definition, label: event.dataTransfer.getData(definition.dragMime) }))
+      .find(({ label }) => Boolean(label))
+    if (!draggedType) {
       return
     }
+    const { definition, label } = draggedType
+    const templateType = definition.templateType
 
     try {
       // The new asset shows up when the server's AssetCreated event arrives.
-      await createAsset(label, templateType === 'Todo' ? selectedPreset : null, templateType, position)
+      await createAsset(label, definition.supportsPresets ? selectedPreset : null, templateType, position)
       setActionError(null)
     } catch (createError) {
       setActionError(createError instanceof Error ? createError.message : 'Could not create the asset.')
@@ -183,6 +190,23 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         setActionError(updateError instanceof Error ? updateError.message : 'Could not save the change.')
       })
   }, [updateAsset])
+
+  const handleCreateAsset = useCallback((definition: AssetCardDefinition) => {
+    createAsset(
+      definition.defaultTitle,
+      definition.supportsPresets ? selectedPreset : null,
+      definition.templateType,
+      boardViewRef.current?.getNewCardPosition(),
+    ).then((createdAssetId) => {
+      if (definition.openOnCreate) {
+        setOpenEditorAssetId(createdAssetId)
+      }
+    }).catch((createError: unknown) => {
+      setActionError(createError instanceof Error
+        ? createError.message
+        : `Could not create the ${definition.toolbarLabel.toLowerCase()}.`)
+    })
+  }, [createAsset, selectedPreset])
 
   const handleRequestDelete = (asset: AssetSnapshot) => {
     if (skipDeleteConfirmation) {
@@ -236,12 +260,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         presets={presets}
         selectedPreset={selectedPreset}
         onPresetChange={setSelectedPreset}
-        onCreateNote={() => {
-          // At the center of what the viewer is looking at, or the default spot if the board isn't shown
-          createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-            setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
-          )
-        }}
+        onCreateAsset={handleCreateAsset}
       />
       {activeView === 'calendar' ? (
         <>
@@ -258,6 +277,8 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           error={actionError ?? workspaceError ?? statusMessage}
           deletingIds={deletingIds}
           viewRef={boardViewRef}
+          openEditorAssetId={openEditorAssetId}
+          onEditorOpened={handleEditorOpened}
           onDrop={handleDrop}
           onDelete={handleRequestDelete}
           onUpdate={handleUpdate}

@@ -77,14 +77,14 @@ public class WorkspaceHub : Hub
         }
     }
 
-    public Task CreateAsset(Guid workspaceId, string title, TemplateType? templateType, string? presetName)
+    public Task<Guid> CreateAsset(Guid workspaceId, string title, TemplateType? templateType, string? presetName)
     {
         return CreateAssetAt(workspaceId, title, templateType, presetName, null, null);
     }
 
     // SignalR matches hub methods by name and exact argument count (no optional parameters, no overloads),
     // so the position can't be added to CreateAsset without breaking clients that still send four arguments.
-    public async Task CreateAssetAt(Guid workspaceId, string title, TemplateType? templateType, string? presetName, float? x, float? y)
+    public async Task<Guid> CreateAssetAt(Guid workspaceId, string title, TemplateType? templateType, string? presetName, float? x, float? y)
     {
         EnsureJoined(workspaceId);
 
@@ -106,9 +106,9 @@ public class WorkspaceHub : Hub
         IReadOnlyList<string>? initialItems = null;
         if (presetName is not null)
         {
-            if (templateType == TemplateType.Note)
+            if (!TemplateTypeDefinition.For(templateType ?? TemplateType.Todo).SupportsPresets)
             {
-                throw new InvalidRequestException("Sticky notes can't be filled from a to-do preset.");
+                throw new InvalidRequestException("Sticky notes and flow charts can't be filled from a to-do preset.");
             }
 
             var preset = await _presets.FindAsync(presetName, Context.ConnectionAborted)
@@ -126,6 +126,7 @@ public class WorkspaceHub : Hub
             Context.ConnectionAborted);
 
         await Clients.Group(GroupName(workspaceId)).SendAsync("AssetCreated", new AssetCreatedEvent(asset));
+        return asset.Id;
     }
 
     public async Task UpdateAsset(Guid assetId, AssetDelta delta)
