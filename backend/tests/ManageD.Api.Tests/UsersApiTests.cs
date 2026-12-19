@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ManageD.Api.Tests;
 
@@ -170,6 +171,25 @@ public class UsersApiTests : IClassFixture<ManageDFactory>
         var response = await LoginAsync(username, Password.ToUpperInvariant());
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Failed_logins_are_logged_as_warnings()
+    {
+        using var logged = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddFakeLogging()));
+        var client = logged.CreateClient();
+        var username = NewUsername();
+        var unknown = NewUsername("nobody");
+        await client.PostAsJsonAsync("/api/users", new { username, password = Password, displayName = "Alice" });
+
+        await client.PostAsJsonAsync("/api/users/login", new { username, password = "wrong password" });
+        await client.PostAsJsonAsync("/api/users/login", new { username = unknown, password = Password });
+
+        var warnings = logged.Services.GetFakeLogCollector().GetSnapshot()
+            .Where(log => log.Category == typeof(UserService).FullName && log.Level == LogLevel.Warning)
+            .Select(log => log.Message)
+            .ToList();
+        Assert.Equal([$"Failed login for {username}: wrong password", $"Failed login for {unknown}: no such user"], warnings);
     }
 
     [Fact]

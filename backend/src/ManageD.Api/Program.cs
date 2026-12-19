@@ -59,7 +59,12 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOn
 {
     await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<ManageDDbContext>();
+    app.Logger.LogInformation("Applying database migrations");
     await dbContext.Database.MigrateAsync();
+}
+else
+{
+    app.Logger.LogInformation("Automatic database migrations are turned off");
 }
 
 // Configure the HTTP request pipeline.
