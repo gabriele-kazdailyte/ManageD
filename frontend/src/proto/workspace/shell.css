@@ -607,16 +607,16 @@ button.pw-row {
   gap: 2px;
   margin-top: 4px;
 }
-.pw-app:is([data-look='figtype'], [data-look='figui']) .pw-side:not([data-collapsed]) .pw-side__top {
+.pw-app[data-look='figui'] .pw-side:not([data-collapsed]) .pw-side__top {
   position: relative;
   justify-content: center;
   padding: 0;
 }
-.pw-app:is([data-look='figtype'], [data-look='figui']) .pw-side:not([data-collapsed]) .pw-side__title {
+.pw-app[data-look='figui'] .pw-side:not([data-collapsed]) .pw-side__title {
   padding-left: 0;
   text-align: center;
 }
-.pw-app:is([data-look='figtype'], [data-look='figui']) .pw-side:not([data-collapsed]) .pw-side__toggle {
+.pw-app[data-look='figui'] .pw-side:not([data-collapsed]) .pw-side__toggle {
   position: absolute;
   right: 0;
 }

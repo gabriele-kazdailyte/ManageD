@@ -19,7 +19,8 @@ import './v2.css'
 
 function readVariant() {
   const value = Number.parseInt(new URLSearchParams(window.location.search).get('v') ?? '', 10)
-  return Number.isInteger(value) && value >= 0 && value < LOOK_ORDER.length ? value : 0
+  const index = LOOK_ORDER.findIndex((id) => LOOKS[id].num === value)
+  return index >= 0 ? index : 0
 }
 
 // Throwaway harness: three looks for the workspace page behind a live picker.
@@ -34,7 +35,7 @@ export default function ProtoWorkspace() {
     }
     setCurrent(index)
     const url = new URL(window.location.href)
-    url.searchParams.set('v', String(index))
+    url.searchParams.set('v', String(LOOKS[LOOK_ORDER[index]].num))
     window.history.replaceState(null, '', url)
   }
 
@@ -48,8 +49,9 @@ export default function ProtoWorkspace() {
         return
       }
       const number = Number.parseInt(event.key, 10)
-      if (number >= 0 && number < LOOK_ORDER.length) {
-        select(number)
+      const byNumber = LOOK_ORDER.findIndex((id) => LOOKS[id].num === number)
+      if (byNumber >= 0) {
+        select(byNumber)
       } else if (event.key === 'ArrowRight') {
         select((current + 1) % LOOK_ORDER.length)
       } else if (event.key === 'ArrowLeft') {
@@ -67,14 +69,14 @@ export default function ProtoWorkspace() {
       <LookContext.Provider value={look}>
         <ViewContext.Provider value={{ view, setView }}>
         <div className="pw-app" data-look={look.id} data-family={look.family ?? look.id} data-layout={look.chrome === 'topbar' ? 'bar' : undefined} key={look.id}>
-          <ProtoSidebar variant={current} />
+          <ProtoSidebar variant={look.num} />
           <main className="pw-main">
             {workspaceId ? (
               <WorkspaceProvider key={workspaceId} workspaceId={workspaceId}>
                 <Shell workspaceId={workspaceId} />
               </WorkspaceProvider>
             ) : (
-              <Overview variant={current} />
+              <Overview variant={look.num} />
             )}
           </main>
         </div>

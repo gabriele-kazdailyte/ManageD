@@ -2,10 +2,12 @@ import { createContext, useContext } from 'react'
 import { Menu, Modal, Popover, TextInput, Tooltip, createTheme, type MantineColorsTuple } from '@mantine/core'
 
 export type Hue = { bg: string; head: string; ink: string }
-export type LookId = 'figteal' | 'figtype' | 'figui'
+export type LookId = 'figteal' | 'figui'
 
 export type Look = {
   id: LookId
+  // The number shown in the name and used in the URL (?v=), so a look keeps its number when others are removed.
+  num: number
   name: string
   chrome: 'topbar'
   // How much colour lands on cards: none, by card type, or one hue per card.
@@ -39,23 +41,10 @@ const violet: Hue = { bg: '#e6dcff', head: '#a68bff', ink: '#2c1a6b' }
 const orange: Hue = { bg: '#ffe3cc', head: '#ff9f5a', ink: '#5a2a05' }
 
 export const LOOKS: Record<LookId, Look> = {
-  // Saturated FigJam cards, flat sidebar, and a typography pass: type scale, optical sizing, italics, wrapping, truncation.
-  figtype: {
-    id: 'figtype',
-    family: 'figjam',
-    navViews: true,
-    name: 'v1 · Typography',
-    chrome: 'topbar',
-    hueMode: 'cycle',
-    heading: FONT_DISPLAY_OPSZ,
-    ui: FONT_UI_OPSZ,
-    dots: { gap: 22, size: 1.2 },
-    hues: [yellow, pink, blue, green, violet, orange],
-    typeHues: { todo: blue, note: yellow },
-  },
   // v6 (FigJam Bar + typography audit) in the colours of the teal mockup.
   figteal: {
     id: 'figteal',
+    num: 0,
     name: 'v0 · Teal',
     family: 'figjam',
     accent: true,
@@ -70,9 +59,10 @@ export const LOOKS: Record<LookId, Look> = {
       note: { bg: '#fdf3c4', head: '#fbe9a0', ink: '#4a3b00' },
     },
   },
-  // v1 plus the screens and states v1 left alone.
+  // Colourful cards with a type scale, optical sizing and real italics; views in the sidebar; and a restyled calendar, dialogs, board states and small-screen layout.
   figui: {
     id: 'figui',
+    num: 2,
     family: 'figjam',
     navViews: true,
     polish: true,
@@ -105,7 +95,7 @@ export function tileColors(look: Look, index: number): { bg: string; fg: string 
   return { bg: hue.head, fg: '#18181b' }
 }
 
-export const LOOK_ORDER: LookId[] = ['figteal', 'figtype', 'figui']
+export const LOOK_ORDER: LookId[] = ['figteal', 'figui']
 
 export function hueFor(look: Look, type: 'todo' | 'note', id: string): Hue {
   if (look.hueMode === 'cycle') {
