@@ -260,8 +260,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         presets={presets}
         selectedPreset={selectedPreset}
         onPresetChange={setSelectedPreset}
-        onCreateNote={() => {}}
-        onCreateFlowChart={() => {}}
         onCreateAsset={handleCreateAsset}
       />
       {activeView === 'calendar' ? (

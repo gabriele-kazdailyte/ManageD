@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../api/assets'
 import FlowChartAsset from './FlowChartAsset'
@@ -48,7 +48,7 @@ it('opens a maximized editor, adds shapes, and saves edited labels', async () =>
   })
 })
 
-it('opens immediately when created from the flowchart toolbar', () => {
+it('opens immediately when created from the flowchart toolbar', async () => {
   const onEditorOpened = vi.fn()
   render(
     <FlowChartAsset
@@ -62,7 +62,23 @@ it('opens immediately when created from the flowchart toolbar', () => {
   )
 
   expect(screen.getByRole('dialog')).toBeTruthy()
-  expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(asset.id)
+  await waitFor(() => expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(asset.id))
+})
+
+it('saves the latest diagram when unmounted before the debounce completes', () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  const { unmount } = render(
+    <FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+  unmount()
+
+  expect(onUpdate).toHaveBeenCalledExactlyOnceWith(asset, {
+    noteContent: expect.stringContaining('"shapes"'),
+  })
 })
 
 it('changes and saves the selected shape text size while keeping it within the shape', async () => {

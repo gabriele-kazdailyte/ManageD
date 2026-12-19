@@ -8,8 +8,6 @@ public static class DeltaApplier
 {
     public const int MaxTextLength = 200;
     public const int MaxTitleLength = 200;
-    public const int MaxNoteContentLength = 5000;
-    public const int MaxFlowChartContentLength = 50000;
     public const float MinSize = 160;
     public const float MaxSize = 1200;
 
@@ -179,19 +177,20 @@ public static class DeltaApplier
         ValidateSize(sizeX, "width");
         ValidateSize(sizeY, "height");
 
-        if (asset.TemplateType != TemplateType.Todo && (added.Count > 0 || updated.Count > 0))
+        var templateDefinition = TemplateTypeDefinition.For(asset.TemplateType);
+        if (!templateDefinition.SupportsItems && (added.Count > 0 || updated.Count > 0))
         {
             throw new InvalidDeltaException("Only to-do lists can be updated with items.");
         }
 
         if (noteContent is not null)
         {
-            if (asset.TemplateType is not (TemplateType.Note or TemplateType.FlowChart))
+            if (!templateDefinition.SupportsContent)
             {
                 throw new InvalidDeltaException("Only sticky notes and flow charts can be updated with note content.");
             }
 
-            var maxLength = asset.TemplateType == TemplateType.FlowChart ? MaxFlowChartContentLength : MaxNoteContentLength;
+            var maxLength = templateDefinition.MaxContentLength;
             if (noteContent.Length > maxLength)
             {
                 throw new InvalidDeltaException($"Content can't be longer than {maxLength} characters.");

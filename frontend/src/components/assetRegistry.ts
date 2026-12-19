@@ -8,7 +8,6 @@ export type AssetCardDefinition = {
   defaultTitle: string
   supportsPresets: boolean
   openOnCreate: boolean
-  toolbarAction: 'note' | 'flowChart' | null
 }
 
 export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
@@ -20,7 +19,6 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Todo List',
     supportsPresets: true,
     openOnCreate: false,
-    toolbarAction: null,
   },
   {
     templateType: 'Note',
@@ -30,7 +28,6 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Sticky Note',
     supportsPresets: false,
     openOnCreate: false,
-    toolbarAction: 'note',
   },
   {
     templateType: 'FlowChart',
@@ -40,7 +37,6 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Flow Chart',
     supportsPresets: false,
     openOnCreate: true,
-    toolbarAction: 'flowChart',
   },
 ]
 
@@ -48,6 +44,3 @@ export function getAssetCardDefinition(templateType: TemplateType): AssetCardDef
   return ASSET_CARD_REGISTRY.find((definition) => definition.templateType === templateType) ?? ASSET_CARD_REGISTRY[0]
 }
 
-export function getAssetCardDefinitionByDragMime(dragMime: string): AssetCardDefinition | undefined {
-  return ASSET_CARD_REGISTRY.find((definition) => definition.dragMime === dragMime)
-}

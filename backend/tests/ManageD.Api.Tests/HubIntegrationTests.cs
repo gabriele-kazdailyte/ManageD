@@ -131,6 +131,29 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     }
 
     [Fact]
+    public async Task Maximum_length_flow_chart_can_be_updated_through_the_hub()
+    {
+        var (aliceId, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection();
+        await alice.StartAsync();
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+
+        var created = NextEvent<AssetCreatedEvent>(alice, "AssetCreated");
+        await alice.InvokeAsync("CreateAsset", workspaceId, "Large Flow Chart", TemplateType.FlowChart, (string?)null);
+        var chart = (await created).Asset;
+
+        const string prefix = "{\"shapes\":[],\"lines\":[],\"padding\":\"";
+        const string suffix = "\"}";
+        var diagram = $"{prefix}{new string('x', 50000 - prefix.Length - suffix.Length)}{suffix}";
+        Assert.Equal(50000, diagram.Length);
+
+        await alice.InvokeAsync("UpdateAsset", chart.Id, new AssetDelta(null, null, null, NoteContent: diagram));
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+
+        Assert.Equal(diagram, Assert.Single(state.Assets).NoteContent);
+    }
+
+    [Fact]
     public async Task Size_and_z_order_are_persisted_and_broadcast()
     {
         var (aliceId, bobId, workspaceId) = await ArrangeAsync();

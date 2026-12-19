@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 import Board from './Board'
@@ -92,7 +92,7 @@ it('blocks board deletion while a modal editor is open and allows it otherwise',
   expect(onDelete).toHaveBeenCalledExactlyOnceWith(chart)
 })
 
-it('opens a flowchart editor requested by the board after creation', () => {
+it('opens a flowchart editor requested by the board after creation', async () => {
   const chart: AssetSnapshot = {
     id: 'chart',
     title: 'Flow Chart',
@@ -124,5 +124,5 @@ it('opens a flowchart editor requested by the board after creation', () => {
   )
 
   expect(screen.getByRole('dialog')).toBeTruthy()
-  expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(chart.id)
+  await waitFor(() => expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(chart.id))
 })

@@ -42,18 +42,7 @@ public class AssetService : IAssetService
             CreatedAt = now,
             UpdatedAt = now,
 
-            // Each template sets up its own initial content, so a new enum value fails loudly here
-            // until its setup is written instead of quietly producing a broken asset.
-            Items = templateType switch
-            {
-                TemplateType.Todo => BuildItems(initialItems),
-                TemplateType.Note => [],
-                TemplateType.FlowChart => [],
-
-                // TODO: if a template type is added to the enum before its setup is written, reject it with a 400
-                // in request validation instead of reaching this throw (500).
-                _ => throw new NotSupportedException($"Template type '{templateType}' is not supported yet."),
-            },
+            Items = TemplateTypeDefinition.For(templateType).SupportsItems ? BuildItems(initialItems) : [],
         };
 
         return await _store.AddAsync(asset, cancellationToken);

@@ -11,20 +11,18 @@ const presets: PresetInfo[] = [
 
 function setup(props: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
   const onPresetChange = vi.fn()
-  const onCreateNote = vi.fn()
-  const onCreateFlowChart = vi.fn()
+  const onCreateAsset = vi.fn()
   const user = userEvent.setup()
   render(
     <Toolbar
       presets={presets}
       selectedPreset={null}
       onPresetChange={onPresetChange}
-      onCreateNote={onCreateNote}
-      onCreateFlowChart={onCreateFlowChart}
+      onCreateAsset={onCreateAsset}
       {...props}
     />,
   )
-  return { onPresetChange, onCreateNote, onCreateFlowChart, user }
+  return { onPresetChange, onCreateAsset, user }
 }
 
 const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List block' })
@@ -149,11 +147,11 @@ describe('Toolbar', () => {
   })
 
   it('creates a note when the sticky note block is clicked', async () => {
-    const { user, onCreateNote } = setup()
+    const { user, onCreateAsset } = setup()
 
     await user.click(screen.getByRole('button', { name: 'Draggable Sticky Note block' }))
 
-    expect(onCreateNote).toHaveBeenCalledTimes(1)
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'Note' }))
   })
 
   it('drags the sticky note block as a note', () => {
@@ -169,11 +167,11 @@ describe('Toolbar', () => {
   })
 
   it('creates a flow chart when its block is clicked', async () => {
-    const { user, onCreateFlowChart } = setup()
+    const { user, onCreateAsset } = setup()
 
     await user.click(screen.getByRole('button', { name: 'Draggable Flow Chart block' }))
 
-    expect(onCreateFlowChart).toHaveBeenCalledTimes(1)
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'FlowChart' }))
   })
 
   it('drags the flow chart block as a flow chart', () => {

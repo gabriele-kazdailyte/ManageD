@@ -443,7 +443,7 @@ public class DeltaApplierTests
     public void Flow_chart_content_uses_its_larger_limit()
     {
         var asset = new Asset { Id = Guid.NewGuid(), TemplateType = TemplateType.FlowChart };
-        var content = new string('x', DeltaApplier.MaxFlowChartContentLength + 1);
+        var content = new string('x', TemplateTypeDefinition.For(TemplateType.FlowChart).MaxContentLength + 1);
 
         Assert.Throws<InvalidDeltaException>(() =>
             DeltaApplier.Apply(asset, new AssetDelta(null, null, null, NoteContent: content)));
@@ -511,7 +511,7 @@ public class DeltaApplierTests
     public void Too_long_note_content_is_rejected()
     {
         var asset = new Asset { Id = Guid.NewGuid(), TemplateType = TemplateType.Note };
-        var content = new string('x', DeltaApplier.MaxNoteContentLength + 1);
+        var content = new string('x', TemplateTypeDefinition.For(TemplateType.Note).MaxContentLength + 1);
 
         Assert.Throws<InvalidDeltaException>(() =>
             DeltaApplier.Apply(asset, new AssetDelta(null, null, null, NoteContent: content)));

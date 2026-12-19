@@ -106,7 +106,7 @@ public class WorkspaceHub : Hub
         IReadOnlyList<string>? initialItems = null;
         if (presetName is not null)
         {
-            if (templateType is TemplateType.Note or TemplateType.FlowChart)
+            if (!TemplateTypeDefinition.For(templateType ?? TemplateType.Todo).SupportsPresets)
             {
                 throw new InvalidRequestException("Sticky notes and flow charts can't be filled from a to-do preset.");
             }

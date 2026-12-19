@@ -9,9 +9,7 @@ type ToolbarProps = {
   presets: PresetInfo[]
   selectedPreset: string | null
   onPresetChange: (presetName: string | null) => void
-  onCreateNote: () => void
-  onCreateFlowChart: () => void
-  onCreateAsset?: (definition: AssetCardDefinition) => void
+  onCreateAsset: (definition: AssetCardDefinition) => void
 }
 
 function Toolbar({
@@ -19,8 +17,6 @@ function Toolbar({
   presets,
   selectedPreset,
   onPresetChange,
-  onCreateNote,
-  onCreateFlowChart,
   onCreateAsset,
 }: ToolbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -54,11 +50,6 @@ function Toolbar({
     onPresetChange(presetName)
     setIsMenuOpen(false)
   }
-  const legacyActions = new Map([
-    ['note', onCreateNote],
-    ['flowChart', onCreateFlowChart],
-  ])
-
   return (
     <div className="toolbar" aria-label="Toolbar">
       <div className="toolbar__dropzone" aria-label="Toolbar drop zone">
@@ -95,9 +86,7 @@ function Toolbar({
             key={definition.templateType}
             label={definition.toolbarLabel}
             type={definition.dragMime}
-            onClick={() => onCreateAsset
-              ? onCreateAsset(definition)
-              : legacyActions.get(definition.toolbarAction ?? '')?.()}
+            onClick={() => onCreateAsset(definition)}
           />
         ))}
       </div>

@@ -38,7 +38,11 @@ builder.Services.AddSessionCookie();
 builder.Services.AddSingleton<IPresetCatalog, PresetCatalog>();
 builder.Services.AddSingleton<IAssetLocks, AssetLocks>();
 
-builder.Services.AddSignalR(options => options.AddFilter<DomainExceptionHubFilter>())
+builder.Services.AddSignalR(options =>
+    {
+        options.MaximumReceiveMessageSize = 256 * 1024;
+        options.AddFilter<DomainExceptionHubFilter>();
+    })
     .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(
         new JsonStringEnumConverter(allowIntegerValues: false)));
 
