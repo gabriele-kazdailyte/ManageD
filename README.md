@@ -132,7 +132,9 @@ as configured by the backend's HTTP launch profile.
 
 ### Monitoring
 
-**Health check:** with the backend running, open `http://localhost:5093/health`. It says `Healthy` when the app and its database work.
+**Health checks:** with the backend running:
+- `http://localhost:5093/health/live` – says `Healthy` while the app is running (no checks).
+- `http://localhost:5093/health/ready` – says `Healthy` when the database works, otherwise `Unhealthy` (503).
 
 **Live dashboard:** the backend sends metrics and traces to the Aspire dashboard through OpenTelemetry. The dashboard is optional, the app also works without it.
 

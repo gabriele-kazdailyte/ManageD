@@ -3,6 +3,7 @@ using ManageD.Api.Data;
 using ManageD.Api.Hubs;
 using ManageD.Api.Models;
 using ManageD.Api.Services;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ builder.Services.AddDbContext<ManageDDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ManageDDbContext>("database");
+    .AddDbContextCheck<ManageDDbContext>("database", tags: ["ready"]);
 builder.Services.AddSingleton<AppMetrics>();
 builder.Services.AddMonitoring(builder.Configuration);
 
@@ -78,7 +79,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
 
