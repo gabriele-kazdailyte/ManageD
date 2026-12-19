@@ -9,7 +9,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**'],
-      exclude: ['src/**/*.test.*', 'src/main.tsx'],
+      // src/proto is a throwaway design exploration (see the design-previews PR), so it is left out of coverage.
+      exclude: ['src/**/*.test.*', 'src/main.tsx', 'src/proto/**'],
       reporter: ['text', 'html', 'cobertura', 'json-summary'],
     },
   },

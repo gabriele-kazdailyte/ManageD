@@ -1,0 +1,193 @@
+/* ---------- Pre-login screens: log in, sign up, server unreachable, loading ---------- */
+.pw-auth {
+  --f-ui: 'Inter Opsz', 'Inter Variable', system-ui, sans-serif;
+  --f-display: 'Bricolage Opsz', 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  flex: none;
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  font-family: var(--f-ui);
+  background-color: var(--canvas, #fbfaf6);
+  background-image: radial-gradient(var(--dot, rgba(24, 24, 27, 0.14)) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.pw-auth__card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 32px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(24, 24, 27, 0.06), 0 2px 4px rgba(24, 24, 27, 0.05), 0 24px 48px -16px rgba(24, 24, 27, 0.28);
+}
+.pw-auth__card--center {
+  align-items: center;
+  text-align: center;
+}
+.pw-auth__brand {
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.pw-auth__card h1 {
+  margin: 4px 0 0;
+  font-family: var(--f-display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.pw-auth__lead {
+  margin: -6px 0 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #52525b;
+  text-wrap: pretty;
+}
+.pw-auth__card .mantine-InputWrapper-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.pw-auth__card .mantine-InputWrapper-description {
+  font-size: 12px;
+  color: #52525b;
+}
+.pw-auth__card .mantine-InputWrapper-error {
+  font-size: 12px;
+  font-weight: 500;
+}
+.pw-auth__card .mantine-Input-input {
+  min-height: 44px;
+  font-size: 16px;
+}
+.pw-auth__notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #eef6ff;
+  color: #0f2f63;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.pw-auth__switch {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: #52525b;
+}
+.pw-auth__switch button {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: #18181b;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pw-auth__switch button:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.pw-auth__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: #ffd84d;
+  color: #4a3b00;
+}
+.pw-auth[data-look='figteal'] .pw-auth__icon {
+  background: #e3eeee;
+  color: #2c6569;
+}
+.pw-auth__loading {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.pw-auth__loading .pw-auth__brand {
+  font-size: 28px;
+}
+
+/* Decorative cards in the corners. Inert, and hidden when there is no room for them. */
+.pw-auth__decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.pw-auth__shape {
+  position: absolute;
+  width: 190px;
+  padding: 0 0 18px;
+  border-radius: 22px;
+  background: var(--hue-bg);
+  box-shadow: 0 1px 0 rgba(24, 24, 27, 0.06), 0 14px 28px -10px rgba(24, 24, 27, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.pw-auth__shape-head {
+  height: 36px;
+  background: var(--hue-head);
+  margin-bottom: 6px;
+}
+.pw-auth__shape-line {
+  display: block;
+  height: 8px;
+  margin-left: 16px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.12);
+}
+.pw-auth__shape--a {
+  top: 9%;
+  left: 8%;
+  transform: rotate(-7deg);
+}
+.pw-auth__shape--b {
+  bottom: 10%;
+  left: 14%;
+  transform: rotate(5deg);
+}
+.pw-auth__shape--c {
+  top: 12%;
+  right: 10%;
+  transform: rotate(6deg);
+}
+.pw-auth__shape--d {
+  bottom: 8%;
+  right: 8%;
+  transform: rotate(-5deg);
+}
+@media (max-width: 1100px) {
+  .pw-auth__decor {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .pw-auth__card {
+    padding: 24px 20px;
+  }
+  .pw-auth__card h1 {
+    font-size: 28px;
+  }
+}
