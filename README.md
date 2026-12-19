@@ -154,6 +154,37 @@ as configured by the backend's HTTP launch profile.
 
 `--allow-anonymous` turns off the dashboard's login, so only use it on your own machine.
 
+**Grafana Cloud (optional):** the same metrics can go to a Grafana Cloud dashboard with an alert. Run the commands from the repository root.
+
+1. Create a free account at [grafana.com](https://grafana.com). Under *OpenTelemetry*, open the connection details and create a token.
+
+2. Save the connection details as user secrets. They stay on your computer, outside the repository:
+
+   ```bash
+   dotnet user-secrets set OTEL_EXPORTER_OTLP_PROTOCOL "http/protobuf" --project backend/src/ManageD.Api
+   dotnet user-secrets set OTEL_EXPORTER_OTLP_ENDPOINT "<your endpoint>" --project backend/src/ManageD.Api
+   ```
+
+   Then open `%APPDATA%\Microsoft\UserSecrets\managed-api\secrets.json` (on macOS and Linux: `~/.microsoft/usersecrets/managed-api/secrets.json`) and add `"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic <your value>"`, all on one line. Never commit this value.
+
+3. Start the backend with the `grafana` profile. It replaces the normal one, so stop the backend first if it is already running:
+
+   ```bash
+   dotnet run --project backend/src/ManageD.Api --launch-profile grafana
+   ```
+
+4. In Grafana, choose *Dashboards → New → Import* and upload `monitoring/grafana-dashboard.json`. It shows whether the app is up, slow or returning errors, and how much it is used.
+
+5. For the alert, create a rule that runs every minute, has a pending period of 1 minute, and fires when this query is below 1:
+
+   ```
+   clamp_max(count(count_over_time(dotnet_process_cpu_count{job="ManageD.Api"}[1m])), 1) or vector(0)
+   ```
+
+   The query is 1 while the backend sends data and 0 when it has sent nothing for a minute, so the alert fires a few minutes after the backend stops.
+
+If no data arrives, check that your computer's clock is correct. Grafana can reject data with old timestamps.
+
 ### Tests and Coverage Report
 
 Run from the repository root. Each command works unchanged in PowerShell, cmd and bash.
