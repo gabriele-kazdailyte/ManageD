@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useUser } from '../context/UserContext'
 import { useWorkspaceList } from '../context/WorkspaceListContext'
+import { canManageWorkspace } from '../workspaceAccess'
 import { WS_TILES, iconLetter } from '../workspaceStyle'
 import '../components/DeleteConfirmation.css'
 import './WorkspacesPage.css'
@@ -148,6 +149,7 @@ function WorkspacesPage() {
         <ul className="workspace-list">
           {workspaces.map((workspace, index) => {
             const tile = WS_TILES[index % WS_TILES.length]
+            const canDelete = canManageWorkspace(workspace.ownerId, identity.userId)
             return (
               <li className="workspace-list__item" key={workspace.id}>
                 <Link className="workspace-card" to={`/workspaces/${encodeURIComponent(workspace.id)}`}>
@@ -161,20 +163,23 @@ function WorkspacesPage() {
                   <span className="workspace-card__name">{workspace.name}</span>
                   <span className="workspace-card__arrow" aria-hidden="true">→</span>
                 </Link>
-                <button
-                  type="button"
-                  className="workspace-card__delete"
-                  onClick={(event) => {
-                    deleteTriggerRef.current = event.currentTarget
-                    setDeleteError(null)
-                    setWorkspaceToDelete({ id: workspace.id, name: workspace.name })
-                  }}
-                  disabled={deletingIds.has(workspace.id)}
-                  aria-label={`Delete ${workspace.name}`}
-                  title={`Delete ${workspace.name}`}
-                >
-                  <span className="workspace-card__delete-icon" aria-hidden="true" />
-                </button>
+                {/* Only the owner can delete; the server refuses anyone else with a 403. */}
+                {canDelete ? (
+                  <button
+                    type="button"
+                    className="workspace-card__delete"
+                    onClick={(event) => {
+                      deleteTriggerRef.current = event.currentTarget
+                      setDeleteError(null)
+                      setWorkspaceToDelete({ id: workspace.id, name: workspace.name })
+                    }}
+                    disabled={deletingIds.has(workspace.id)}
+                    aria-label={`Delete ${workspace.name}`}
+                    title={`Delete ${workspace.name}`}
+                  >
+                    <span className="workspace-card__delete-icon" aria-hidden="true" />
+                  </button>
+                ) : null}
               </li>
             )
           })}

@@ -80,6 +80,15 @@
   font-size: 13px;
 }
 
+.members-panel__owner {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+}
+
 .members-panel__form {
   display: flex;
   flex-direction: column;
