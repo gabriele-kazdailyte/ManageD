@@ -69,6 +69,12 @@ function TodoItemRow(props: RowProps) {
     void document.fonts?.ready.then(fit)
   }, [shown])
 
+  // Closing the date popup, by any route, drops a half-typed date so the next time it opens it shows the real one.
+  const closeDeadline = () => {
+    setDeadlineOpen(false)
+    setDeadlineDraft(null)
+  }
+
   const commit = () => {
     if (cancelRef.current) {
       cancelRef.current = false
@@ -159,12 +165,7 @@ function TodoItemRow(props: RowProps) {
         />
         <Popover
           opened={deadlineOpen}
-          onChange={(open) => {
-            setDeadlineOpen(open)
-            if (!open) {
-              setDeadlineDraft(null)
-            }
-          }}
+          onChange={(open) => (open ? setDeadlineOpen(true) : closeDeadline())}
           position="bottom-start"
           shadow="md"
           withArrow={false}
@@ -175,7 +176,7 @@ function TodoItemRow(props: RowProps) {
               type="button"
               className="asset-due"
               data-status={status ?? 'none'}
-              onClick={() => setDeadlineOpen((open) => !open)}
+              onClick={() => (deadlineOpen ? closeDeadline() : setDeadlineOpen(true))}
               aria-label={item.deadlineDate ? `Due ${item.deadlineDate}. ${STATUS_LABEL[status!]}` : `Set deadline for "${item.text}"`}
             >
               {item.deadlineDate ? (
@@ -212,9 +213,8 @@ function TodoItemRow(props: RowProps) {
                 className="asset-linkbtn"
                 aria-label={`Clear deadline for "${item.text}"`}
                 onClick={() => {
-                  setDeadlineDraft('')
                   props.onSetDeadline(null)
-                  setDeadlineOpen(false)
+                  closeDeadline()
                 }}
               >
                 Clear deadline

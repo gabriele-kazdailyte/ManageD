@@ -179,6 +179,8 @@ describe('loading and connection', () => {
     renderPage()
 
     expect((await screen.findByRole('alert')).textContent).toBe('You are not a member of this workspace.')
+    // A board that failed to load must not look like an empty one.
+    expect(screen.queryByText('Your board is empty')).toBeNull()
   })
 
   it('reports a lost connection and joins again after reconnecting', async () => {

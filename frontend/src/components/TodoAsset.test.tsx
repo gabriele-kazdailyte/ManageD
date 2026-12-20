@@ -244,6 +244,30 @@ describe('deadlines', () => {
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith(asset, { updated: [{ id: 'a', clearDeadline: true }] })
   })
 
+  it('forgets a half-typed date when the popup is closed with its button', async () => {
+    const { onUpdate, user } = setup()
+    const dateButton = () => screen.getByRole('button', { name: 'Set deadline for "Task a"' })
+
+    await user.click(dateButton())
+    await user.type(screen.getByPlaceholderText('YYYY/MM/DD'), '2026/1')
+    await user.click(dateButton())
+    await user.click(dateButton())
+
+    expect((screen.getByPlaceholderText('YYYY/MM/DD') as HTMLInputElement).value).toBe('')
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+
+  it('forgets a half-typed date when the popup is closed with Escape', async () => {
+    const { user } = setup()
+
+    await user.click(screen.getByRole('button', { name: 'Set deadline for "Task a"' }))
+    await user.type(screen.getByPlaceholderText('YYYY/MM/DD'), '2026/1')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Set deadline for "Task a"' }))
+
+    expect((screen.getByPlaceholderText('YYYY/MM/DD') as HTMLInputElement).value).toBe('')
+  })
+
   it('shows the saved deadline and whether it was met', () => {
     setup([item('a', 0, { deadlineDate: '2026-12-24' }), item('b', 1, { deadlineDate: '2026-11-01' })])
 

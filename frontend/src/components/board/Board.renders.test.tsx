@@ -1,4 +1,3 @@
-import {  } from '@testing-library/react'
 import { beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 

@@ -239,6 +239,9 @@ function Flow({
           nodeBorderRadius={4}
           nodeColor={(node) => (node.type === 'note' ? '#fbe9a0' : '#6fb3b8')}
         />
+        {/* Inside the flow, so a card dropped on this box still lands on the board. And not when something went
+            wrong: a board that failed to load would otherwise look as if its cards were gone. */}
+        {!isLoading && !error && assets.length === 0 && emptyState ? <div className="board__empty">{emptyState}</div> : null}
       </ReactFlow>
       <StatusBanner message={error} tone={errorTone} />
       {isLoading ? (
@@ -249,7 +252,6 @@ function Flow({
           <Skeleton height={150} width={260} radius={22} mt={12} />
         </div>
       ) : null}
-      {!isLoading && assets.length === 0 && emptyState ? <div className="board__empty">{emptyState}</div> : null}
     </BoardActionsContext.Provider>
   )
 }
