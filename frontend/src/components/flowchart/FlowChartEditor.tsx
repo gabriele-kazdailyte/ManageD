@@ -88,7 +88,14 @@ export default function FlowChartEditor({
   }
 
   return createPortal(
-    <section className="flow-editor" role="dialog" aria-modal="true" aria-labelledby={`flow-title-${asset.id}`}>
+    <section
+      className="flow-editor"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={`flow-title-${asset.id}`}
+      onClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <header className="flow-editor__header">
         <h2 id={`flow-title-${asset.id}`}>{asset.title}</h2>
         <p className="flow-editor__warning" role="note">Multiple editors use last-write-wins; editing the same chart at the same time can overwrite other changes.</p>

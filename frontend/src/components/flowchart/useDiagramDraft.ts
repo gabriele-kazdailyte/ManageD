@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { AssetDelta, AssetSnapshot } from '../../api/assets'
 import { EMPTY_DIAGRAM, parseDiagram, type Diagram } from '../flowChartModel'
 
+export const MAX_DIAGRAM_CONTENT_LENGTH = 50_000
+
 export type DiagramDraft = {
   assetId: string
   sourceContent: string
@@ -30,10 +32,21 @@ export function useDiagramDraft(
 ) {
   const [draft, setDraft] = useState(() => createDraft(asset.id, asset.noteContent))
   const pendingSaveRef = useRef<(() => void) | null>(null)
+  const locallySavedContentRef = useRef<string | null>(null)
   const currentDraft =
-    draft.assetId === asset.id && draft.sourceContent === asset.noteContent
+    draft.assetId === asset.id && (
+      draft.dirty ||
+      draft.sourceContent === asset.noteContent ||
+      locallySavedContentRef.current === draft.sourceContent
+    )
       ? draft
       : createDraft(asset.id, asset.noteContent)
+
+  useEffect(() => {
+    if (locallySavedContentRef.current === asset.noteContent) {
+      locallySavedContentRef.current = null
+    }
+  }, [asset.noteContent])
 
   const updateDiagram = (update: (current: Diagram) => Diagram) => {
     setDraft((current) => {
@@ -45,7 +58,7 @@ export function useDiagramDraft(
         assetId: asset.id,
         sourceContent: asset.noteContent,
         diagram: update(base),
-        error: currentDraft.error,
+        error: null,
         dirty: true,
       }
     })
@@ -59,12 +72,22 @@ export function useDiagramDraft(
     const content = JSON.stringify(currentDraft.diagram)
     const save = () => {
       pendingSaveRef.current = null
+      if (content.length > MAX_DIAGRAM_CONTENT_LENGTH) {
+        setDraft((current) => current.assetId === asset.id
+          ? { ...current, error: 'The flow chart is too large. Keep it under 50,000 characters.' }
+          : current)
+        return
+      }
+      locallySavedContentRef.current = content
+      setDraft((current) => current.assetId === asset.id
+        ? { ...current, sourceContent: content, dirty: false }
+        : current)
       onUpdate(asset, { noteContent: content })
     }
     pendingSaveRef.current = save
     const timeoutId = window.setTimeout(save, 400)
     return () => window.clearTimeout(timeoutId)
-  }, [asset, currentDraft, onUpdate])
+  }, [asset.id, asset.noteContent, currentDraft, onUpdate])
 
   useEffect(() => () => pendingSaveRef.current?.(), [])
 
