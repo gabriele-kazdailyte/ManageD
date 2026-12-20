@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Button, CopyButton, Popover, Text, UnstyledButton } from '@mantine/core'
+import { useEffect, useState } from 'react'
+import { Button, Popover, Text, UnstyledButton } from '@mantine/core'
 import { IconCheck, IconCopy, IconLogout } from '@tabler/icons-react'
 import { useUser } from '../context/UserContext'
 import './ProfileMenu.css'
@@ -12,8 +12,30 @@ type ProfileMenuProps = {
 function ProfileMenu({ compact }: ProfileMenuProps) {
   const { identity, logout } = useUser()
   const [logoutState, setLogoutState] = useState<'idle' | 'pending' | 'failed'>('idle')
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
 
   const initial = identity.displayName.trim().charAt(0).toUpperCase() || 'U'
+
+  // "Copied" only needs to show briefly; the cleanup stops the reset from firing after the menu unmounts.
+  useEffect(() => {
+    if (copyState !== 'copied') {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => setCopyState('idle'), 2000)
+    return () => window.clearTimeout(timeoutId)
+  }, [copyState])
+
+  // The clipboard API only exists on secure origins (https or localhost). Opened over the network it fails,
+  // and the ID shown above the button can be selected and copied by hand instead.
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(identity.userId)
+      setCopyState('copied')
+    } catch {
+      setCopyState('failed')
+    }
+  }
 
   // On success the app switches to the login form and this menu goes away, so only a failure needs handling here.
   const handleLogout = async () => {
@@ -33,7 +55,10 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
       trapFocus
       returnFocus
       // An old failure message would be misleading the next time the menu opens.
-      onOpen={() => setLogoutState('idle')}
+      onOpen={() => {
+        setLogoutState('idle')
+        setCopyState('idle')
+      }}
     >
       <Popover.Target>
         <UnstyledButton
@@ -60,22 +85,22 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
 
         <Text size="xs" fw={600} c="dimmed" tt="uppercase" mt="md" mb={4} className="profile-menu__label">Your user ID</Text>
         <code className="profile-menu__id">{identity.userId}</code>
-        <CopyButton value={identity.userId} timeout={2000}>
-          {({ copied, copy }) => (
-            <Button
-              data-autofocus
-              variant="default"
-              size="xs"
-              fullWidth
-              mt={8}
-              onClick={copy}
-              leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-            >
-              {copied ? 'Copied' : 'Copy ID'}
-            </Button>
-          )}
-        </CopyButton>
-        <Text size="xs" c="dimmed" mt={6}>{`Teammates add you to a workspace by your username, @${identity.username}.`}</Text>
+        <Button
+          data-autofocus
+          variant="default"
+          size="xs"
+          fullWidth
+          mt={8}
+          onClick={handleCopyId}
+          leftSection={copyState === 'copied' ? <IconCheck size={14} /> : <IconCopy size={14} />}
+        >
+          {copyState === 'copied' ? 'Copied' : 'Copy ID'}
+        </Button>
+        <Text size="xs" c="dimmed" mt={6}>
+          {copyState === 'failed'
+            ? "Copying isn't allowed here. Select the ID above and copy it by hand."
+            : `Teammates add you to a workspace by your username, @${identity.username}.`}
+        </Text>
 
         <Button
           fullWidth

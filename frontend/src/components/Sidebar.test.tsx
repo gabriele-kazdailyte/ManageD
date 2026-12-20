@@ -104,6 +104,19 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('aria-current')).toBeNull()
   })
 
+  it('keeps a name on every row when collapsed, since the text is hidden', async () => {
+    const user = setup('/workspaces/w1')
+    await screen.findByRole('link', { name: 'Launch' })
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Board' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Calendar' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Launch' }).getAttribute('aria-label')).toBe('Launch')
+    expect(screen.getByRole('link', { name: 'Marketing' }).getAttribute('aria-label')).toBe('Marketing')
+  })
+
   it('collapses to icons and expands again', async () => {
     const user = setup('/')
     await screen.findByRole('link', { name: 'Launch' })

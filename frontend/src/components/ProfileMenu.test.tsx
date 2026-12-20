@@ -19,6 +19,7 @@ function setup(compact = false, logout = vi.fn<() => Promise<void>>().mockResolv
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
 })
 
 describe('ProfileMenu', () => {
@@ -98,6 +99,29 @@ describe('ProfileMenu', () => {
     await user.click(profile)
 
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('Copy ID copies the user ID and says so', async () => {
+    const { user } = setup()
+    // userEvent.setup() puts its own clipboard in place, so the spy goes on after it.
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+
+    await user.click(screen.getByRole('button', { name: 'Alice Doe' }))
+    await user.click(screen.getByRole('button', { name: 'Copy ID' }))
+
+    expect(writeText).toHaveBeenCalledWith('user-1')
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
+  it('says to copy the ID by hand when the browser does not allow copying', async () => {
+    const { user } = setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'))
+
+    await user.click(screen.getByRole('button', { name: 'Alice Doe' }))
+    await user.click(screen.getByRole('button', { name: 'Copy ID' }))
+
+    expect(await screen.findByText(/Select the ID above and copy it by hand/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy ID' })).toBeTruthy()
   })
 
   it('the compact button names the user for screen readers', () => {

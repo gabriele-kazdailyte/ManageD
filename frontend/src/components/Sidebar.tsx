@@ -46,7 +46,13 @@ function Sidebar() {
 
       <nav className="sidebar__nav" aria-label="Main">
         <Tooltip label="Home" position="right" disabled={!collapsed}>
-          <Link className="sidebar__row" to="/" aria-current={onHome ? 'page' : undefined}>
+          <Link
+            className="sidebar__row"
+            to="/"
+            aria-current={onHome ? 'page' : undefined}
+            // The text is hidden when the sidebar is collapsed, so the name goes on the link itself.
+            aria-label={collapsed ? 'Home' : undefined}
+          >
             <span className="sidebar__row-icon"><IconHome2 size={18} stroke={1.75} /></span>
             <span className="sidebar__row-name">Home</span>
           </Link>
@@ -60,6 +66,7 @@ function Sidebar() {
                   type="button"
                   className="sidebar__row"
                   aria-pressed={view === item.value}
+                  aria-label={collapsed ? item.label : undefined}
                   onClick={() => setView(item.value)}
                 >
                   <span className="sidebar__row-icon">{item.icon}</span>
@@ -91,6 +98,7 @@ function Sidebar() {
                     className="sidebar__row"
                     to={`/workspaces/${encodeURIComponent(workspace.id)}`}
                     aria-current={isActive ? 'page' : undefined}
+                    aria-label={collapsed ? workspace.name : undefined}
                   >
                     <span className="sidebar__ws-icon" style={{ background: tile.bg, color: tile.fg }} aria-hidden="true">
                       {iconLetter(workspace.name)}
