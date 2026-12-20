@@ -1,4 +1,4 @@
-import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
+import { HttpError, HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
 import type { AssetSnapshot } from './assets'
 
 export type Viewer = {
@@ -21,6 +21,16 @@ export function createWorkspaceConnection(): HubConnection {
     .withAutomaticReconnect()
     .configureLogging(LogLevel.Warning)
     .build()
+}
+
+// The hub refuses to connect without a session (401). SignalR wraps that in its own negotiation error, so outside an
+// HttpError the status code only shows up in the message.
+export function isUnauthorized(error: unknown): boolean {
+  if (error instanceof HttpError) {
+    return error.statusCode === 401
+  }
+
+  return error instanceof Error && error.message.includes("Status code '401'")
 }
 
 const HUB_EXCEPTION_MARKER = 'HubException: '

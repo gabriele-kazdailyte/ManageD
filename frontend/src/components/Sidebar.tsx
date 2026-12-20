@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useMatch, useNavigate } from 'react-router-dom'
-import { useUser } from '../context/UserContext'
+import { apiFetch } from '../api/session'
 import { useWorkspaceList } from '../context/WorkspaceListContext'
 import { WS_TILES, iconLetter } from '../workspaceStyle'
 import ProfileMenu from './ProfileMenu'
@@ -10,7 +10,6 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
   const [workspaceName, setWorkspaceName] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const { identity } = useUser()
   const { workspaces, reload } = useWorkspaceList()
   const navigate = useNavigate()
   const workspaceMatch = useMatch('/workspaces/:workspaceId')
@@ -29,10 +28,10 @@ function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed
     setCreateError(null)
 
     try {
-      const response = await fetch('/api/workspaces', {
+      const response = await apiFetch('/api/workspaces', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, creatorUserId: identity.userId }),
+        body: JSON.stringify({ name }),
       })
 
       if (!response.ok) {

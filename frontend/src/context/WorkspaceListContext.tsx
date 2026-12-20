@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useUser } from './UserContext'
+import { apiFetch } from '../api/session'
 
 export type Workspace = {
   id: string
@@ -17,7 +17,6 @@ type WorkspaceListContextValue = {
 const WorkspaceListContext = createContext<WorkspaceListContextValue | undefined>(undefined)
 
 export function WorkspaceListProvider({ children }: { children: ReactNode }) {
-  const { identity } = useUser()
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -28,7 +27,8 @@ export function WorkspaceListProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     controllerRef.current = controller
 
-    fetch(`/api/workspaces?userId=${encodeURIComponent(identity.userId)}`, { signal: controller.signal })
+    // The server lists the logged-in user's workspaces. App remounts this provider when a different user logs in.
+    apiFetch('/api/workspaces', { signal: controller.signal })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Could not load workspaces (HTTP ${response.status}).`)
@@ -47,7 +47,7 @@ export function WorkspaceListProvider({ children }: { children: ReactNode }) {
           setIsLoading(false)
         }
       })
-  }, [identity.userId])
+  }, [])
 
   const reload = useCallback(() => {
     setIsLoading(true)
@@ -56,7 +56,7 @@ export function WorkspaceListProvider({ children }: { children: ReactNode }) {
   }, [startLoad])
 
   const deleteWorkspace = useCallback(async (workspaceId: string) => {
-    const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}`, {
+    const response = await apiFetch(`/api/workspaces/${encodeURIComponent(workspaceId)}`, {
       method: 'DELETE',
     })
 

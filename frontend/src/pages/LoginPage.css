@@ -49,6 +49,15 @@
   font-size: 0.85rem;
 }
 
+.login-form__notice {
+  margin: 0 0 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-size: 0.9rem;
+}
+
 .login-form__error {
   margin: 0.25rem 0 0;
   color: #b42318;

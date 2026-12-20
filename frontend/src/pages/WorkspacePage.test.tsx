@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadPresets, type AssetSnapshot } from '../api/assets'
 import { createWorkspaceConnection, type Viewer } from '../api/hub'
+import { setSessionEndedHandler } from '../api/session'
 import { UserContext } from '../context/UserContext'
 import WorkspacePage from './WorkspacePage'
 
@@ -117,7 +118,8 @@ describe('loading and connection', () => {
   it('joins the workspace as the current user and shows its cards', async () => {
     await openPage()
 
-    expect(hub.connection.invoke).toHaveBeenCalledWith('JoinWorkspace', 'w1', 'alice')
+    // The server takes the user from the session cookie, so only the workspace is sent.
+    expect(hub.connection.invoke).toHaveBeenCalledWith('JoinWorkspace', 'w1')
     expect(screen.getByText('Chores')).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
   })
@@ -127,6 +129,23 @@ describe('loading and connection', () => {
     renderPage()
 
     expect((await screen.findByRole('alert')).textContent).toBe('Could not connect to the server.')
+  })
+
+  it('reports an ended session when the hub refuses the connection with a 401', async () => {
+    const sessionEnded = vi.fn()
+    setSessionEndedHandler(sessionEnded)
+    hub.connection.start.mockRejectedValue(
+      new Error("Failed to complete negotiation with the server: Error: Unauthorized: Status code '401'"),
+    )
+
+    try {
+      renderPage()
+
+      await waitFor(() => expect(sessionEnded).toHaveBeenCalledTimes(1))
+      expect(screen.queryByText('Could not connect to the server.')).toBeNull()
+    } finally {
+      setSessionEndedHandler(null)
+    }
   })
 
   it('shows why joining was refused', async () => {

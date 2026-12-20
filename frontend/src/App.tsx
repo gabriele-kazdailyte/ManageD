@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Route, Routes, useNavigate } from 'react-router-dom'
 import DelayedLoading from './components/DelayedLoading'
 import Layout from './components/Layout'
+import { setSessionEndedHandler } from './api/session'
 import { getMe, logout as endSession } from './api/users'
 import { UserContext, forgetSavedIdentity, toIdentity, type UserIdentity } from './context/UserContext'
 import LoginPage from './pages/LoginPage'
@@ -17,7 +18,8 @@ const WorkspacePage = lazy(() => import('./pages/WorkspacePage'))
 // Who is logged in is decided by the server's session cookie, which the app can't read. So on start it asks.
 type Session =
   | { status: 'loading' }
-  | { status: 'loggedOut' }
+  // sessionEnded: the server said the session was gone while the app was in use, so the login form says why.
+  | { status: 'loggedOut'; sessionEnded?: boolean }
   | { status: 'unreachable' }
   | { status: 'loggedIn'; identity: UserIdentity }
 
@@ -48,6 +50,17 @@ function App() {
     return () => controller.abort()
   }, [checkCount])
 
+  // Any request that needs a login and gets a 401 lands here: the session ended (logged out in another tab, expired,
+  // or the account was deleted). The cookie is already gone, so unlike logout there's nothing to ask the server.
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      setSession((current) => (current.status === 'loggedIn' ? { status: 'loggedOut', sessionEnded: true } : current))
+      navigate('/', { replace: true })
+    })
+
+    return () => setSessionEndedHandler(null)
+  }, [navigate])
+
   const retry = useCallback(() => {
     setSession({ status: 'loading' })
     setCheckCount((count) => count + 1)
@@ -77,7 +90,12 @@ function App() {
   }
 
   if (session.status === 'loggedOut') {
-    return <LoginPage onLoggedIn={handleLoggedIn} />
+    return (
+      <LoginPage
+        onLoggedIn={handleLoggedIn}
+        notice={session.sessionEnded ? 'You were logged out. Log in again to continue.' : undefined}
+      />
+    )
   }
 
   const { identity } = session
