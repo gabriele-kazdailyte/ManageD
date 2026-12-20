@@ -1,4 +1,4 @@
-import { Menu, Modal, Popover, TextInput, Tooltip, createTheme, type MantineColorsTuple } from '@mantine/core'
+import { Menu, Modal, PasswordInput, Popover, TextInput, Tooltip, createTheme, type MantineColorsTuple } from '@mantine/core'
 
 // The brand teal. Mantine's "primary" colour, so every filled button, checkbox and progress bar is teal.
 const teal: MantineColorsTuple = [
@@ -61,6 +61,11 @@ export const theme = createTheme({
       styles: { tooltip: { fontSize: 12, fontWeight: 500, padding: '6px 10px' } },
     }),
     TextInput: TextInput.extend({
+      defaultProps: { radius: 14 },
+      styles: { label: { fontSize: 12, fontWeight: 600, marginBottom: 6 }, input: { fontSize: 14, minHeight: 40 } },
+    }),
+    // The same look as TextInput, so a form with both has labels and fields of one size.
+    PasswordInput: PasswordInput.extend({
       defaultProps: { radius: 14 },
       styles: { label: { fontSize: 12, fontWeight: 600, marginBottom: 6 }, input: { fontSize: 14, minHeight: 40 } },
     }),
