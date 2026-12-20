@@ -18,7 +18,7 @@ function json(status: number, body?: unknown) {
 }
 
 function setup(handlers: Record<string, () => Response> = {}) {
-  let workspaces = [{ id: 'w1', name: 'Launch' }]
+  let workspaces: { id: string; name: string; ownerId: string | null }[] = [{ id: 'w1', name: 'Launch', ownerId: identity.userId }]
   fetchMock.mockImplementation(async (input, init) => {
     const key = `${init?.method ?? 'GET'} ${String(input).split('?')[0]}`
     if (handlers[key]) {
@@ -75,6 +75,22 @@ describe('WorkspacesPage (Home)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete workspace' }))
 
     await waitFor(() => expect(screen.queryByRole('link', { name: /Launch/ })).toBeNull())
+  })
+
+  it('offers Delete only on workspaces the user owns, or that have no owner', async () => {
+    setup({
+      'GET /api/workspaces': () =>
+        json(200, [
+          { id: 'mine', name: 'Mine', ownerId: identity.userId },
+          { id: 'theirs', name: 'Theirs', ownerId: 'someone-else' },
+          { id: 'old', name: 'Old', ownerId: null },
+        ]),
+    })
+
+    expect(await screen.findByRole('button', { name: 'Delete Mine' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete Old' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete Theirs' })).toBeNull()
+    expect(screen.getByRole('link', { name: /Theirs/ })).toBeTruthy()
   })
 
   it('cancelling the dialog keeps the workspace', async () => {
