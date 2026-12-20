@@ -64,3 +64,7 @@ jobs:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: publish
+
+      # The app restarts after a deploy, so retry until it answers; fail the run if it never gets healthy.
+      - name: Check the app is healthy
+        run: curl --fail --location --retry 20 --retry-delay 10 --retry-all-errors "${{ steps.deploy.outputs.webapp-url }}/health/ready"

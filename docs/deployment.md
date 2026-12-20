@@ -6,6 +6,7 @@ Every push to `main` builds the app and deploys it to Azure App Service ([`deplo
 
 - The frontend is built with Vite and copied into the backend's `wwwroot`, so one App Service serves both the app and the API on the same origin. This keeps the `SameSite=Strict` session cookie working and needs no CORS setup.
 - Backend tests run before every deploy; a failing test stops the deploy.
+- After deploying, the workflow calls `/health/ready` until the app answers. If it never gets healthy, the run fails.
 - Database migrations run on startup (`Database:MigrateOnStartup`).
 - Data is stored in SQLite under `/home`, which App Service keeps across restarts and deploys.
 
@@ -26,9 +27,25 @@ Every push to `main` builds the app and deploys it to Azure App Service ([`deplo
    | Name | Value |
    |---|---|
    | `ConnectionStrings__DefaultConnection` | `Data Source=/home/manageD.db` |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` |
+
+   `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the backend read the user's real address and `https` from Azure's proxy. Without it every user shares one login rate limit, and the session cookie is not marked `Secure`.
 
 4. Web App → **Monitoring → Health check**: enable it with path `/health/ready`.
 5. Web App → **Overview → Download publish profile**.
+
+## Custom domain
+
+The app is served at `my-managed.dev` and `www.my-managed.dev`. DNS is at name.com:
+
+| Type | Host | Value |
+|---|---|---|
+| A | `@` | The Web App's IP address (`dig +short <app>.azurewebsites.net`) |
+| TXT | `asuid` | The Web App's *Custom Domain Verification ID* (Settings → Custom domains) |
+| CNAME | `www` | The Web App's default domain |
+| TXT | `asuid.www` | Same verification ID |
+
+Each hostname has a free App Service managed certificate bound with SNI. `.dev` domains only open over HTTPS, so the certificate is required. Azure renews it on its own as long as the DNS records stay in place.
 
 ## One-time GitHub setup
 
