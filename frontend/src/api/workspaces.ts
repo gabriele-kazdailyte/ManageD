@@ -1,3 +1,5 @@
+import { apiFetch } from './session'
+
 export type Member = {
   id: string
   displayName: string
@@ -19,7 +21,7 @@ async function readError(response: Response, action: string): Promise<Error> {
 }
 
 export async function listMembers(workspaceId: string, signal?: AbortSignal) {
-  const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`, { signal })
+  const response = await apiFetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`, { signal })
 
   if (!response.ok) {
     throw await readError(response, 'load members')
@@ -30,7 +32,7 @@ export async function listMembers(workspaceId: string, signal?: AbortSignal) {
 
 // The backend answers 201 when the user was added and 200 when they were already a member.
 export async function addMember(workspaceId: string, username: string) {
-  const response = await fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+  const response = await apiFetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username }),

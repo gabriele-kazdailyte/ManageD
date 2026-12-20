@@ -7,6 +7,8 @@ type Mode = 'login' | 'register'
 
 type LoginPageProps = {
   onLoggedIn: (identity: UserIdentity) => void
+  // Why the form is showing, when it isn't the first visit (for example, the session ended).
+  notice?: string
 }
 
 // The same limits the backend checks (RegisterUserRequest). The browser checks them first so mistakes show
@@ -18,7 +20,7 @@ const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
 const DISPLAY_NAME_MAX = 32
 
-function LoginPage({ onLoggedIn }: LoginPageProps) {
+function LoginPage({ onLoggedIn, notice }: LoginPageProps) {
   const [mode, setMode] = useState<Mode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -79,6 +81,7 @@ function LoginPage({ onLoggedIn }: LoginPageProps) {
     <div className="login-page">
       <form className="login-form" onSubmit={handleSubmit}>
         <h1>{isRegister ? 'Create an account' : 'Log in to ManageD'}</h1>
+        {notice ? <p className="login-form__notice" role="status">{notice}</p> : null}
 
         <label htmlFor="username">Username</label>
         <input

@@ -110,7 +110,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
             <p className="profile-menu__hint">
               {copyState === 'failed'
                 ? "Copying isn't allowed here. Select the ID above and copy it by hand."
-                : 'Share it so others can add you to a workspace.'}
+                : `Teammates add you to a workspace by your username, @${identity.username}.`}
             </p>
           </div>
 

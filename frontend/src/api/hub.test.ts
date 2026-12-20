@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { hubErrorMessage } from './hub'
+import { HttpError } from '@microsoft/signalr'
+import { hubErrorMessage, isUnauthorized } from './hub'
 
 describe('hubErrorMessage', () => {
   it('returns the text after the HubException marker', () => {
@@ -49,5 +50,23 @@ describe('createWorkspaceConnection', () => {
 
     expect(connection.state).toBe('Disconnected')
     expect(connection.baseUrl).toBe('http://localhost:5093/hubs/workspace')
+  })
+})
+
+describe('isUnauthorized', () => {
+  it('recognizes a 401 HttpError', () => {
+    expect(isUnauthorized(new HttpError('Unauthorized', 401))).toBe(true)
+    expect(isUnauthorized(new HttpError('Server error', 500))).toBe(false)
+  })
+
+  it('recognizes the 401 inside the negotiation error SignalR throws when starting', () => {
+    const error = new Error("Failed to complete negotiation with the server: Error: Unauthorized: Status code '401'")
+
+    expect(isUnauthorized(error)).toBe(true)
+  })
+
+  it('is false for other failures', () => {
+    expect(isUnauthorized(new Error('Failed to fetch'))).toBe(false)
+    expect(isUnauthorized("Status code '401'")).toBe(false)
   })
 })

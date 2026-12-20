@@ -148,6 +148,42 @@ describe('logging in and out', () => {
   })
 })
 
+describe('a session that ends while the app is open', () => {
+  it('shows the login form, saying why, when a request gets a 401', async () => {
+    // Logged out in another tab, for example: the session check passed, but the cookie is gone by the next request.
+    serve({ ...loggedIn, 'GET /api/workspaces': () => json(401) })
+
+    renderApp()
+
+    expect(await loginHeading()).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('You were logged out. Log in again to continue.')
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/users/logout', expect.anything())
+  })
+
+  it('does not show that notice on a normal first visit', async () => {
+    serve({ 'GET /api/users/me': () => json(401) })
+
+    renderApp()
+
+    expect(await loginHeading()).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('creating a workspace sends only its name', async () => {
+    serve({ ...loggedIn, 'POST /api/workspaces': () => json(201, { id: 'ws-1', name: 'Roadmap' }) })
+    const user = renderApp()
+
+    await user.type(await screen.findByLabelText('Create a workspace'), 'Roadmap')
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/workspaces', expect.objectContaining({ method: 'POST' })),
+    )
+    const [, init] = fetchMock.mock.calls.find(([url, request]) => url === '/api/workspaces' && request?.method === 'POST')!
+    expect(JSON.parse(String(init?.body))).toEqual({ name: 'Roadmap' })
+  })
+})
+
 describe('a slow server', () => {
   afterEach(() => {
     vi.useRealTimers()

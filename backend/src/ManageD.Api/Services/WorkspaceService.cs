@@ -54,12 +54,15 @@ public class WorkspaceService : IWorkspaceService
         return Result<IReadOnlyList<WorkspaceSummary>>.Ok(workspaces);
     }
 
+    // The methods that take a requesterId act on behalf of that user, and treat a workspace they aren't a member of
+    // exactly like one that doesn't exist, so outsiders can't learn which workspace IDs are real.
+
     public async Task<Result<IReadOnlyList<MemberSummary>>> ListMembersAsync(
         Guid workspaceId,
-        Guid? excludeUserId = null,
-        CancellationToken cancellationToken = default)
+        Guid requesterId,
+        CancellationToken cancellationToken)
     {
-        if (!await _dbContext.Workspaces.AnyAsync(workspace => workspace.Id == workspaceId, cancellationToken))
+        if (!await IsMemberAsync(workspaceId, requesterId, cancellationToken))
         {
             return Result<IReadOnlyList<MemberSummary>>.NotFound();
         }
@@ -67,7 +70,6 @@ public class WorkspaceService : IWorkspaceService
         var members = await _dbContext.Users
             .AsNoTracking()
             .Where(user => user.Workspaces.Any(workspace => workspace.Id == workspaceId))
-            .Where(user => excludeUserId == null || user.Id != excludeUserId)
             .OrderBy(user => user.DisplayName)
             .Select(user => new MemberSummary(user.Id, user.DisplayName))
             .ToListAsync(cancellationToken);
@@ -77,12 +79,13 @@ public class WorkspaceService : IWorkspaceService
 
     public async Task<Result<MemberSummary>> AddMemberAsync(
         Guid workspaceId,
+        Guid requesterId,
         string username,
         CancellationToken cancellationToken)
     {
         var workspace = await _dbContext.Workspaces.Include(w => w.Users).FirstOrDefaultAsync(w => w.Id == workspaceId, cancellationToken);
 
-        if (workspace is null)
+        if (workspace is null || workspace.Users.All(member => member.Id != requesterId))
         {
             return Result<MemberSummary>.NotFound("Workspace not found.");
         }
@@ -109,9 +112,11 @@ public class WorkspaceService : IWorkspaceService
         return Result<MemberSummary>.Created(member);
     }
 
-    public async Task<bool> DeleteAsync(Guid workspaceId, CancellationToken cancellationToken)
+    public async Task<bool> DeleteAsync(Guid workspaceId, Guid requesterId, CancellationToken cancellationToken)
     {
-        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(w => w.Id == workspaceId, cancellationToken);
+        var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(
+            w => w.Id == workspaceId && w.Users.Any(user => user.Id == requesterId),
+            cancellationToken);
 
         if (workspace is null)
         {
