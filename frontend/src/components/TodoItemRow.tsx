@@ -163,6 +163,8 @@ function TodoItemRow(props: RowProps) {
           shadow="md"
           withArrow={false}
           trapFocus
+          // The board canvas swallows mousedown (pan/zoom), so listen for pointerdown instead.
+          clickOutsideEvents={['pointerdown', 'touchstart']}
         >
           <Popover.Target>
             <button
