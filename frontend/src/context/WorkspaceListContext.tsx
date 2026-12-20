@@ -90,3 +90,10 @@ export function useWorkspaceList() {
   }
   return context
 }
+
+// The name of a workspace, or null when the list isn't loaded yet (or there is no list, as in a bare test).
+// eslint-disable-next-line react-refresh/only-export-components
+export function useWorkspaceName(workspaceId: string): string | null {
+  const context = useContext(WorkspaceListContext)
+  return context?.workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? null
+}

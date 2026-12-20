@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../api/assets'
 import StickyNoteAsset from './StickyNoteAsset'
+import { render } from '../test/render'
 
 const note = (noteContent: string): AssetSnapshot => ({
   id: 'note-1',
