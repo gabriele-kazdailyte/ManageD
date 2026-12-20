@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getDeadlineStatus } from './deadlineStatus'
+import { DEADLINE_STATUS_LABEL, getDeadlineStatus } from './deadlineStatus'
 
 const TODAY = '2026-11-21'
 
@@ -49,5 +49,16 @@ describe('getDeadlineStatus with the default date', () => {
 
     expect(getDeadlineStatus({ isDone: false, deadlineDate: '2026-11-21', completedDate: null })).toBe('pending')
     expect(getDeadlineStatus({ isDone: false, deadlineDate: '2026-11-20', completedDate: null })).toBe('missed')
+  })
+})
+
+describe('DEADLINE_STATUS_LABEL', () => {
+  it('has words for every status, shared by the cards and the calendar', () => {
+    expect(DEADLINE_STATUS_LABEL).toEqual({
+      pending: 'Not done, deadline not passed',
+      missed: 'Not done, deadline passed',
+      'on-time': 'Done on or before deadline',
+      late: 'Done after deadline',
+    })
   })
 })

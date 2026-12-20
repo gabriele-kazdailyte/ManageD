@@ -131,6 +131,15 @@ Frontend runs on `localhost:5173`. The proxy in `frontend/vite.config.ts`
 forwards `/api/*` requests to the .NET backend on `http://localhost:5093`,
 as configured by the backend's HTTP launch profile.
 
+### Frontend design
+
+The UI is built with [Mantine](https://mantine.dev) (components, popovers, dialogs) and plain CSS next to each component.
+
+- `frontend/src/theme.ts`: the Mantine theme: the teal palette, fonts, and the shape and shadow shared by popovers, menus, dialogs and tooltips.
+- `frontend/src/index.css`: the colour variables (`--accent`, `--panel`, `--text-h`, …) and the type scale (`--t-cap`, `--t-body`, `--t-lead`, `--t-title`, `--t-display`). Take sizes from the scale rather than writing new ones.
+- `frontend/src/fonts.css` and `main.tsx`: Inter and Bricolage Grotesque, self-hosted through fontsource.
+- Tests that render Mantine components use `render` from `frontend/src/test/render.tsx`, which adds the provider and turns off dialog animations. `src/test/setup.ts` stubs the browser features jsdom lacks.
+
 ### Monitoring
 
 **Health checks:** with the backend running:
