@@ -1,4 +1,3 @@
-import { render } from '@testing-library/react'
 import { beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 
@@ -11,6 +10,7 @@ vi.mock('../TodoAsset', () => ({
 }))
 
 import Board from './Board'
+import { render } from '../../test/render'
 
 beforeAll(() => {
   globalThis.ResizeObserver = class {

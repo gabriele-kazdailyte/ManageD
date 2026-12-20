@@ -1,10 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { ActionIcon, Checkbox, Popover, TextInput, Tooltip } from '@mantine/core'
+import { IconGripVertical, IconX } from '@tabler/icons-react'
 import type { TodoItem } from '../api/assets'
 import { MAX_ITEM_TEXT_LENGTH } from '../context/todoDeltas'
-import DeadlineStatusIndicator from './DeadlineStatusIndicator'
+import { noPasswordManager } from '../utils/noPasswordManager'
+import { DEADLINE_STATUS_LABEL, getDeadlineStatus } from '../utils/deadlineStatus'
 
-function formatDeadline(deadlineDate: string | null) {
-  return deadlineDate?.replaceAll('-', '/') ?? ''
+function shortDate(deadline: string) {
+  const [year, month, day] = deadline.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString('en', { month: 'short', day: 'numeric' })
 }
 
 function parseDeadline(value: string) {
@@ -12,23 +16,15 @@ function parseDeadline(value: string) {
   if (!match) {
     return null
   }
-
   const [, year, month, day] = match
-  const parsedDate = new Date(0)
-  parsedDate.setUTCHours(0, 0, 0, 0)
-  parsedDate.setUTCFullYear(Number(year), Number(month) - 1, Number(day))
-  if (
-    parsedDate.getUTCFullYear() !== Number(year) ||
-    parsedDate.getUTCMonth() !== Number(month) - 1 ||
-    parsedDate.getUTCDate() !== Number(day)
-  ) {
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+  if (date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) {
     return null
   }
-
   return `${year}-${month}-${day}`
 }
 
-type TodoItemRowProps = {
+type RowProps = {
   item: TodoItem
   isDragged: boolean
   isDropTarget: boolean
@@ -43,90 +39,69 @@ type TodoItemRowProps = {
   onDrop: () => void
 }
 
-function TodoItemRow({
-  item,
-  isDragged,
-  isDropTarget,
-  onToggle,
-  onRename,
-  onSetDeadline,
-  onRemove,
-  onMove,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
-}: TodoItemRowProps) {
+function TodoItemRow(props: RowProps) {
+  const { item, isDragged, isDropTarget } = props
   const [draft, setDraft] = useState<string | null>(null)
-  const [deadlineEdit, setDeadlineEdit] = useState<{ sourceDate: string | null; value: string } | null>(null)
-  const cancelEditRef = useRef(false)
+  const [deadlineDraft, setDeadlineDraft] = useState<string | null>(null)
+  const [deadlineOpen, setDeadlineOpen] = useState(false)
+  const cancelRef = useRef(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
-  const shownText = draft ?? item.text
-  const deadlineDraft =
-    deadlineEdit?.sourceDate === item.deadlineDate
-      ? deadlineEdit.value
-      : formatDeadline(item.deadlineDate)
+  const shown = draft ?? item.text
+  const status = getDeadlineStatus(item)
 
   useLayoutEffect(() => {
-    const field = textRef.current
-    if (field) {
-      field.style.height = 'auto'
-      field.style.height = `${field.scrollHeight}px`
+    const fit = () => {
+      const field = textRef.current
+      if (field) {
+        field.style.height = 'auto'
+        field.style.height = `${field.scrollHeight}px`
+      }
     }
-  }, [shownText])
+    fit()
+    // The webfont changes line breaks once it arrives, so measure again then.
+    void document.fonts?.ready.then(fit)
+  }, [shown])
+
+  // Closing the date popup, by any route, drops a half-typed date so the next time it opens it shows the real one.
+  const closeDeadline = () => {
+    setDeadlineOpen(false)
+    setDeadlineDraft(null)
+  }
 
   const commit = () => {
-    if (cancelEditRef.current) {
-      cancelEditRef.current = false
+    if (cancelRef.current) {
+      cancelRef.current = false
       setDraft(null)
       return
     }
-
     if (draft === null) {
       return
     }
-
     const text = draft.trim()
     setDraft(null)
-
     if (text !== '' && text !== item.text) {
-      onRename(text)
+      props.onRename(text)
     }
   }
 
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      event.currentTarget.blur()
-    } else if (event.key === 'Escape') {
-      cancelEditRef.current = true
-      event.currentTarget.blur()
-    }
-  }
-
-  const className = [
-    'todo-asset__item',
-    isDragged ? 'todo-asset__item--dragged' : '',
-    isDropTarget ? 'todo-asset__item--over' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const deadlineText = deadlineDraft ?? (item.deadlineDate ? item.deadlineDate.replaceAll('-', '/') : '')
 
   return (
     <li
-      className={className}
+      className={['asset-item', isDragged ? 'asset-item--dragged' : '', isDropTarget ? 'asset-item--over' : ''].join(' ')}
+      data-done={item.isDone ? '' : undefined}
       onDragOver={(event) => {
         event.preventDefault()
-        onDragOver()
+        props.onDragOver()
       }}
       onDrop={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        onDrop()
+        props.onDrop()
       }}
     >
       <span
-        className="todo-asset__handle"
+        className="asset-item__handle"
         draggable
         role="button"
         tabIndex={0}
@@ -134,10 +109,10 @@ function TodoItemRow({
         onKeyDown={(event) => {
           if (event.key === 'ArrowUp') {
             event.preventDefault()
-            onMove(-1)
+            props.onMove(-1)
           } else if (event.key === 'ArrowDown') {
             event.preventDefault()
-            onMove(1)
+            props.onMove(1)
           }
         }}
         onDragStart={(event) => {
@@ -146,77 +121,113 @@ function TodoItemRow({
           if (event.currentTarget.parentElement) {
             event.dataTransfer.setDragImage(event.currentTarget.parentElement, 12, 12)
           }
-          onDragStart()
+          props.onDragStart()
         }}
-        onDragEnd={onDragEnd}
+        onDragEnd={props.onDragEnd}
       >
-        ⋮⋮
+        <IconGripVertical size={14} stroke={1.75} aria-hidden="true" />
       </span>
-      <input type="checkbox" checked={item.isDone} onChange={(event) => onToggle(event.target.checked)} aria-label={`Mark "${item.text}" as done`} />
-      <div className="todo-asset__item-content">
+      <Checkbox
+        className="asset-item__check"
+        size="xs"
+        radius="xl"
+        checked={item.isDone}
+        onChange={(event) => props.onToggle(event.currentTarget.checked)}
+        aria-label={`Mark "${item.text}" as done`}
+      />
+      <div className="asset-item__body">
         <textarea
           ref={textRef}
           rows={1}
-          className={item.isDone ? 'todo-asset__text todo-asset__text--done' : 'todo-asset__text'}
-          value={shownText}
+          className="asset-item__text"
+          value={shown}
           maxLength={MAX_ITEM_TEXT_LENGTH}
           onChange={(event) => setDraft(event.target.value.replace(/\r?\n/g, ' '))}
           onBlur={commit}
-          onKeyDown={handleKeyDown}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              event.currentTarget.blur()
+            } else if (event.key === 'Escape') {
+              cancelRef.current = true
+              event.currentTarget.blur()
+            }
+          }}
           aria-label="Item text"
+          {...noPasswordManager}
         />
-        <div className="todo-asset__deadline">
-          <DeadlineStatusIndicator item={item} />
-          <details className="todo-asset__deadline-dropdown">
-            <summary>
-              {item.deadlineDate
-                ? `Due ${formatDeadline(item.deadlineDate)}`
-                : 'Set deadline'}
-            </summary>
-            <div className="todo-asset__deadline-menu">
-              <label>
-                Deadline
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="YYYY/MM/DD"
-                  pattern="\d{4}/\d{2}/\d{2}"
-                  value={deadlineDraft}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    setDeadlineEdit({ sourceDate: item.deadlineDate, value })
-                    const parsedDeadline = parseDeadline(value)
-                    if (parsedDeadline) {
-                      onSetDeadline(parsedDeadline)
-                    }
-                  }}
-                  onBlur={() => {
-                    if (deadlineDraft !== '' && !parseDeadline(deadlineDraft)) {
-                      setDeadlineEdit({ sourceDate: item.deadlineDate, value: formatDeadline(item.deadlineDate) })
-                    }
-                  }}
-                  aria-label={`Deadline for "${item.text}"`}
-                />
-              </label>
+        <Popover
+          opened={deadlineOpen}
+          onChange={(open) => (open ? setDeadlineOpen(true) : closeDeadline())}
+          position="bottom-start"
+          shadow="md"
+          withArrow={false}
+          trapFocus
+        >
+          <Popover.Target>
+            <button
+              type="button"
+              className="asset-due"
+              data-status={status ?? 'none'}
+              onClick={() => (deadlineOpen ? closeDeadline() : setDeadlineOpen(true))}
+              aria-label={item.deadlineDate ? `Due ${item.deadlineDate}. ${DEADLINE_STATUS_LABEL[status!]}` : `Set deadline for "${item.text}"`}
+            >
               {item.deadlineDate ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeadlineEdit({ sourceDate: item.deadlineDate, value: '' })
-                    onSetDeadline(null)
-                  }}
-                  aria-label={`Clear deadline for "${item.text}"`}
-                >
-                  Clear deadline
-                </button>
-              ) : null}
-            </div>
-          </details>
-        </div>
+                <>
+                  <span className="asset-due__dot" aria-hidden="true" />
+                  {shortDate(item.deadlineDate)}
+                </>
+              ) : (
+                'Add date'
+              )}
+            </button>
+          </Popover.Target>
+          <Popover.Dropdown p="xs">
+            <TextInput
+              size="xs"
+              label="Deadline"
+              placeholder="YYYY/MM/DD"
+              inputMode="numeric"
+              data-autofocus
+              {...noPasswordManager}
+              value={deadlineText}
+              onChange={(event) => {
+                const value = event.currentTarget.value
+                setDeadlineDraft(value)
+                const parsed = parseDeadline(value)
+                if (parsed) {
+                  props.onSetDeadline(parsed)
+                }
+              }}
+            />
+            {item.deadlineDate ? (
+              <button
+                type="button"
+                className="asset-linkbtn"
+                aria-label={`Clear deadline for "${item.text}"`}
+                onClick={() => {
+                  props.onSetDeadline(null)
+                  closeDeadline()
+                }}
+              >
+                Clear deadline
+              </button>
+            ) : null}
+          </Popover.Dropdown>
+        </Popover>
       </div>
-      <button type="button" className="todo-asset__item-remove" onClick={onRemove} aria-label={`Remove "${item.text}"`}>
-        ×
-      </button>
+      <Tooltip label="Remove item" openDelay={400}>
+        <ActionIcon
+          className="asset-item__remove"
+          variant="subtle"
+          color="gray"
+          size="sm"
+          onClick={props.onRemove}
+          aria-label={`Remove "${item.text}"`}
+        >
+          <IconX size={14} />
+        </ActionIcon>
+      </Tooltip>
     </li>
   )
 }

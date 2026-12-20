@@ -1,5 +1,5 @@
 import { HubConnectionState } from '@microsoft/signalr'
-import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { setSessionEndedHandler } from '../api/session'
 import { UserContext } from '../context/UserContext'
 import { ViewContext, type WorkspaceView } from '../context/ViewContext'
 import WorkspacePage from './WorkspacePage'
+import { render } from '../test/render'
 
 vi.mock('../api/hub', async (importActual) => ({
   ...(await importActual<typeof import('../api/hub')>()),
@@ -128,7 +129,7 @@ async function openPage() {
 }
 
 const requestDelete = (title: string) => fireEvent.click(screen.getByLabelText(`Delete ${title}`))
-const dialog = () => screen.getByRole('alertdialog')
+const dialog = () => screen.getByRole('dialog')
 const dialogButton = (name: string) => within(dialog()).getByRole<HTMLButtonElement>('button', { name })
 const calls = (method: string) => hub.connection.invoke.mock.calls.filter(([name]) => name === method)
 
@@ -178,6 +179,8 @@ describe('loading and connection', () => {
     renderPage()
 
     expect((await screen.findByRole('alert')).textContent).toBe('You are not a member of this workspace.')
+    // A board that failed to load must not look like an empty one.
+    expect(screen.queryByText('Your board is empty')).toBeNull()
   })
 
   it('reports a lost connection and joins again after reconnecting', async () => {
@@ -221,10 +224,10 @@ describe('changes from other people', () => {
     await openPage()
 
     await hub.emit('UserJoined', bob)
-    expect(screen.getByText('Online: Bob')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Online now: Bob' })).toBeTruthy()
 
     await hub.emit('UserLeft', { userId: 'bob' })
-    expect(screen.queryByText('Online: Bob')).toBeNull()
+    expect(screen.queryByRole('group', { name: /Online now/ })).toBeNull()
   })
 })
 
@@ -256,7 +259,7 @@ describe('dropping a block on the board', () => {
   it('creates a todo list from the selected preset', async () => {
     const { user } = await openPage()
     await user.click(screen.getByRole('button', { name: 'Draggable Todo List block' }))
-    await user.click(await screen.findByRole('option', { name: 'Sprint (3)' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sprint (3)' }))
 
     drop({ 'application/todo-list': 'Todo List' })
 
@@ -267,7 +270,7 @@ describe('dropping a block on the board', () => {
   it('creates a sticky note without the preset', async () => {
     const { user } = await openPage()
     await user.click(screen.getByRole('button', { name: 'Draggable Todo List block' }))
-    await user.click(await screen.findByRole('option', { name: 'Sprint (3)' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sprint (3)' }))
 
     drop({ 'application/sticky-note': 'Sticky Note' })
 
@@ -360,7 +363,7 @@ describe('deleting a card', () => {
     await user.click(dialogButton('Delete item'))
 
     expect(calls('DeleteAsset')).toEqual([['DeleteAsset', 'a']])
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('does not delete after cancelling with the button or Escape', async () => {
@@ -368,11 +371,11 @@ describe('deleting a card', () => {
 
     requestDelete('Groceries')
     await user.click(dialogButton('Cancel'))
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     requestDelete('Groceries')
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls('DeleteAsset')).toHaveLength(0)
   })
 
@@ -397,12 +400,12 @@ describe('deleting a card', () => {
     expect(dialogButton('Deleting…').disabled).toBe(true)
     expect(dialogButton('Cancel').disabled).toBe(true)
 
+    // Escape is ignored while the card is being deleted.
     await user.keyboard('{Escape}')
-    await user.tab()
-    expect(document.activeElement).toBe(dialog())
+    expect(dialog()).toBeTruthy()
 
     await act(async () => finish())
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('stops asking after "Don’t ask again" and reports later errors on the board', async () => {
@@ -415,7 +418,7 @@ describe('deleting a card', () => {
     requestDelete('Chores')
 
     expect((await screen.findByRole('alert')).textContent).toBe('Asset not found.')
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(calls('DeleteAsset')).toHaveLength(2)
   })
 
@@ -425,7 +428,7 @@ describe('deleting a card', () => {
 
     await hub.emit('AssetDeleted', { assetId: 'a' })
 
-    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('keeps the keyboard focus inside the dialog and returns it afterwards', async () => {
@@ -433,18 +436,18 @@ describe('deleting a card', () => {
     const trigger = screen.getByLabelText('Delete Groceries')
     trigger.focus()
     requestDelete('Groceries')
-    expect(document.activeElement).toBe(dialogButton('Cancel'))
+    // Mantine moves focus into the dialog a moment after it opens.
+    await waitFor(() => expect(document.activeElement).toBe(dialogButton('Cancel')))
+    const checkbox = within(dialog()).getByRole('checkbox')
 
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(checkbox)
     await user.tab({ shift: true })
     expect(document.activeElement).toBe(dialogButton('Delete item'))
     await user.tab()
-    expect(document.activeElement).toBe(dialogButton('Cancel'))
-
-    dialog().focus()
-    await user.tab()
-    expect(document.activeElement).toBe(dialogButton('Cancel'))
+    expect(document.activeElement).toBe(checkbox)
 
     await user.keyboard('{Escape}')
-    expect(document.activeElement).toBe(trigger)
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 })

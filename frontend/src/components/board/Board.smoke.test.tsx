@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 import Board from './Board'
+import { render } from '../../test/render'
 
 beforeAll(() => {
   globalThis.ResizeObserver = class {

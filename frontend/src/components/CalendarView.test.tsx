@@ -1,7 +1,8 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetSnapshot, TodoItem } from '../api/assets'
+import { render } from '../test/render'
 import CalendarView from './CalendarView'
 
 // "Today" is fixed to 21 November 2026, so the tests don't depend on the real date.
@@ -71,10 +72,10 @@ describe('month view', () => {
   it('marks today and the days of other months', () => {
     render(<CalendarView assets={[]} />)
 
-    expect(dayCell(2026, 10, 21, 0).className).toContain('calendar__day--today')
-    expect(dayCell(2026, 10, 20, 0).className).not.toContain('calendar__day--today')
-    expect(dayCell(2026, 9, 26, 0).className).toContain('calendar__day--outside')
-    expect(dayCell(2026, 10, 10, 0).className).not.toContain('calendar__day--outside')
+    expect(dayCell(2026, 10, 21, 0).hasAttribute('data-today')).toBe(true)
+    expect(dayCell(2026, 10, 20, 0).hasAttribute('data-today')).toBe(false)
+    expect(dayCell(2026, 9, 26, 0).hasAttribute('data-outside')).toBe(true)
+    expect(dayCell(2026, 10, 10, 0).hasAttribute('data-outside')).toBe(false)
   })
 
   it('shows the legend for all four statuses', () => {
@@ -96,17 +97,31 @@ describe('deadlines', () => {
 
     const cell = dayCell(2026, 10, 25, 1)
     expect(within(cell).getByText('Buy milk')).toBeTruthy()
-    expect(within(cell).getByText('Groceries')).toBeTruthy()
+    expect(within(cell).getByLabelText('Groceries: Buy milk')).toBeTruthy()
   })
 
   it('gives each task a tooltip with the list title and text', () => {
     const assets = [asset('a1', 'Groceries', [item('1', { text: 'Buy milk', deadlineDate: '2026-11-25' })])]
     render(<CalendarView assets={assets} />)
 
-    expect(within(dayCell(2026, 10, 25, 1)).getByTitle('Groceries: Buy milk')).toBeTruthy()
+    expect(within(dayCell(2026, 10, 25, 1)).getByLabelText('Groceries: Buy milk')).toBeTruthy()
   })
 
-  it('shows several tasks on the same day, also from different lists', () => {
+  it('shows two tasks on the same day, also from different lists', () => {
+    const assets = [
+      asset('a1', 'Groceries', [item('1', { deadlineDate: '2026-11-25' })]),
+      asset('a2', 'Work', [item('3', { deadlineDate: '2026-11-25' })]),
+    ]
+    render(<CalendarView assets={assets} />)
+
+    const cell = dayCell(2026, 10, 25, 2)
+    expect(within(cell).getByLabelText(/^Groceries: /)).toBeTruthy()
+    expect(within(cell).getByLabelText(/^Work: /)).toBeTruthy()
+    expect(within(cell).queryByRole('button', { name: /more/ })).toBeNull()
+  })
+
+  it('shows "+N more" when a day has more than two tasks, and lists them all when opened', async () => {
+    const user = userEvent.setup()
     const assets = [
       asset('a1', 'Groceries', [item('1', { deadlineDate: '2026-11-25' }), item('2', { deadlineDate: '2026-11-25' })]),
       asset('a2', 'Work', [item('3', { deadlineDate: '2026-11-25' })]),
@@ -114,8 +129,13 @@ describe('deadlines', () => {
     render(<CalendarView assets={assets} />)
 
     const cell = dayCell(2026, 10, 25, 3)
-    expect(within(cell).getAllByText('Groceries')).toHaveLength(2)
-    expect(within(cell).getByText('Work')).toBeTruthy()
+    expect(within(cell).getAllByLabelText(/^Groceries: /)).toHaveLength(2)
+    expect(within(cell).queryByLabelText(/^Work: /)).toBeNull()
+
+    await user.click(within(cell).getByRole('button', { name: '+1 more' }))
+
+    expect(await screen.findAllByLabelText(/^Groceries: /)).toHaveLength(4)
+    expect(screen.getByLabelText(/^Work: /)).toBeTruthy()
   })
 
   it('leaves out tasks without a deadline', () => {
@@ -136,8 +156,8 @@ describe('deadlines', () => {
     const assets = [asset('a1', 'Groceries', [item('1', { text: 'Done task', isDone: true, deadlineDate: '2026-11-25' })])]
     render(<CalendarView assets={assets} />)
 
-    const event = within(dayCell(2026, 10, 25, 1)).getByTitle('Groceries: Done task')
-    expect(event.className).toContain('calendar__event--done')
+    const event = within(dayCell(2026, 10, 25, 1)).getByLabelText('Groceries: Done task')
+    expect(event.hasAttribute('data-done')).toBe(true)
   })
 
   it.each([
