@@ -31,22 +31,16 @@ export function useDiagramDraft(
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void,
 ) {
   const [draft, setDraft] = useState(() => createDraft(asset.id, asset.noteContent))
+  const [locallySavedContent, setLocallySavedContent] = useState<string | null>(null)
   const pendingSaveRef = useRef<(() => void) | null>(null)
-  const locallySavedContentRef = useRef<string | null>(null)
   const currentDraft =
     draft.assetId === asset.id && (
       draft.dirty ||
       draft.sourceContent === asset.noteContent ||
-      locallySavedContentRef.current === draft.sourceContent
+      locallySavedContent === draft.sourceContent
     )
       ? draft
       : createDraft(asset.id, asset.noteContent)
-
-  useEffect(() => {
-    if (locallySavedContentRef.current === asset.noteContent) {
-      locallySavedContentRef.current = null
-    }
-  }, [asset.noteContent])
 
   const updateDiagram = (update: (current: Diagram) => Diagram) => {
     setDraft((current) => {
@@ -78,7 +72,7 @@ export function useDiagramDraft(
           : current)
         return
       }
-      locallySavedContentRef.current = content
+      setLocallySavedContent(content)
       setDraft((current) => current.assetId === asset.id
         ? { ...current, sourceContent: content, dirty: false }
         : current)
@@ -87,7 +81,7 @@ export function useDiagramDraft(
     pendingSaveRef.current = save
     const timeoutId = window.setTimeout(save, 400)
     return () => window.clearTimeout(timeoutId)
-  }, [asset.id, asset.noteContent, currentDraft, onUpdate])
+  }, [asset, currentDraft, onUpdate])
 
   useEffect(() => () => pendingSaveRef.current?.(), [])
 

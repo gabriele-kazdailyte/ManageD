@@ -11,7 +11,6 @@ import WorkspaceTopBar from '../components/WorkspaceTopBar'
 import { useWorkspace } from '../context/WorkspaceContext'
 import { WorkspaceProvider } from '../context/WorkspaceProvider'
 import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from '../components/assetRegistry'
-import '../components/DeleteConfirmation.css'
 import { useView } from '../context/ViewContext'
 import './WorkspacePage.css'
 
@@ -39,7 +38,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const boardViewRef = useRef<BoardView | null>(null)
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
-  const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
   const [openEditorAssetId, setOpenEditorAssetId] = useState<string | null>(null)
   const { view: activeView } = useView()
 
@@ -58,34 +56,23 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
 
   useEffect(() => {
     const controller = new AbortController()
-
     loadPresets(controller.signal)
       .then(setPresets)
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setPresets([])
-        }
+        if (!controller.signal.aborted) setPresets([])
       })
-
     return () => controller.abort()
   }, [])
 
   const handleDrop = async (event: React.DragEvent<HTMLElement>, position: BoardPoint) => {
     event.preventDefault()
-
-    // dataTransfer can only be read while the drop event is being handled, so before any await.
     const draggedType = ASSET_CARD_REGISTRY
       .map((definition) => ({ definition, label: event.dataTransfer.getData(definition.dragMime) }))
       .find(({ label }) => Boolean(label))
-    if (!draggedType) {
-      return
-    }
+    if (!draggedType) return
     const { definition, label } = draggedType
-    const templateType = definition.templateType
-
     try {
-      // The new asset shows up when the server's AssetCreated event arrives.
-      await createAsset(label, definition.supportsPresets ? selectedPreset : null, templateType, position)
+      await createAsset(label, definition.supportsPresets ? selectedPreset : null, definition.templateType, position)
       setActionError(null)
     } catch (createError) {
       setActionError(createError instanceof Error ? createError.message : 'Could not create the asset.')
@@ -94,20 +81,15 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
 
   const handleDelete = async (assetId: string, showDialogError = false) => {
     setDeletingIds((current) => new Set(current).add(assetId))
-
     try {
-      // The asset disappears when the server's AssetDeleted event arrives.
       await deleteAsset(assetId)
       setActionError(null)
       setDeleteError(null)
       return true
     } catch (deleteError) {
       const message = deleteError instanceof Error ? deleteError.message : 'Could not delete the asset.'
-      if (showDialogError) {
-        setDeleteError(message)
-      } else {
-        setActionError(message)
-      }
+      if (showDialogError) setDeleteError(message)
+      else setActionError(message)
       return false
     } finally {
       setDeletingIds((current) => {
@@ -119,7 +101,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   }
 
   const handleUpdate = useCallback((asset: AssetSnapshot, delta: AssetDelta) => {
-    // The change is already visible; this only reports a failure (the provider reloads the server's state).
     updateAsset(asset.id, delta)
       .then(() => setActionError(null))
       .catch((updateError: unknown) => {
@@ -134,9 +115,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
       definition.templateType,
       boardViewRef.current?.getNewCardPosition(),
     ).then((createdAssetId) => {
-      if (definition.openOnCreate) {
-        setOpenEditorAssetId(createdAssetId)
-      }
+      if (definition.openOnCreate) setOpenEditorAssetId(createdAssetId)
     }).catch((createError: unknown) => {
       setActionError(createError instanceof Error
         ? createError.message
@@ -149,28 +128,21 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
       void handleDelete(asset.id)
       return
     }
-
     setConfirmFutureDeletes(false)
     setDeleteError(null)
     setDeleteTargetId(asset.id)
   }
 
   const handleConfirmDelete = async () => {
-    if (!assetToDelete) {
-      return
-    }
-
+    if (!assetToDelete) return
     const deleted = await handleDelete(assetToDelete.id, true)
     if (deleted) {
-      if (confirmFutureDeletes) {
-        setSkipDeleteConfirmation(true)
-      }
+      if (confirmFutureDeletes) setSkipDeleteConfirmation(true)
       setDeleteTargetId(null)
     }
   }
 
   const createNote = () => {
-    // At the center of what the viewer is looking at, or the default spot if the board isn't shown
     createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
       setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
     )
@@ -198,33 +170,11 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
       />
       {activeView === 'calendar' ? (
         <>
-          {actionError ?? workspaceError ?? statusMessage ? (
-            <p className="calendar__error" role="alert">{actionError ?? workspaceError ?? statusMessage}</p>
-          ) : null}
+          <StatusBanner message={shownError} tone={errorTone} />
           <CalendarView assets={assets} />
         </>
       ) : (
-        <Board
-          workspaceId={workspaceId}
-          assets={assets}
-          isLoading={isLoading}
-          error={actionError ?? workspaceError ?? statusMessage}
-          deletingIds={deletingIds}
-          viewRef={boardViewRef}
-          openEditorAssetId={openEditorAssetId}
-          onEditorOpened={handleEditorOpened}
-          onDrop={handleDrop}
-          onDelete={handleRequestDelete}
-          onUpdate={handleUpdate}
-        onCreateNote={createNote}
-      />
-      <div className="workspace-stage">
-        {activeView === 'calendar' ? (
-          <>
-            <StatusBanner message={shownError} tone={errorTone} />
-            <CalendarView assets={assets} />
-          </>
-        ) : (
+        <div className="workspace-stage">
           <Board
             workspaceId={workspaceId}
             assets={assets}
@@ -239,29 +189,24 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
                 <h2>Your board is empty</h2>
                 <p>Drag a todo list or a sticky note in from the top bar, or drop one in the middle of the board.</p>
                 <div className="board-empty__actions">
-                  <Button leftSection={<IconChecklist size={16} />} onClick={createTodo}>
-                    Add a todo list
-                  </Button>
-                  <Button variant="default" leftSection={<IconNote size={16} />} onClick={createNote}>
-                    Add a sticky note
-                  </Button>
+                  <Button leftSection={<IconChecklist size={16} />} onClick={createTodo}>Add a todo list</Button>
+                  <Button variant="default" leftSection={<IconNote size={16} />} onClick={createNote}>Add a sticky note</Button>
                 </div>
               </div>
             }
             deletingIds={deletingIds}
             viewRef={boardViewRef}
+            openEditorAssetId={openEditorAssetId}
+            onEditorOpened={handleEditorOpened}
             onDrop={handleDrop}
             onDelete={handleRequestDelete}
             onUpdate={handleUpdate}
           />
-        )}
-      </div>
+        </div>
+      )}
       <Modal
         opened={assetToDelete !== null}
-        onClose={() => {
-          setDeleteTargetId(null)
-          setDeleteError(null)
-        }}
+        onClose={() => { setDeleteTargetId(null); setDeleteError(null) }}
         title="Delete item?"
         centered
         size="sm"
@@ -282,15 +227,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
           mb="lg"
         />
         <div className="workspace-dialog__actions">
-          <Button
-            data-autofocus
-            variant="default"
-            onClick={() => {
-              setDeleteTargetId(null)
-              setDeleteError(null)
-            }}
-            disabled={isDeleting}
-          >
+          <Button data-autofocus variant="default" onClick={() => { setDeleteTargetId(null); setDeleteError(null) }} disabled={isDeleting}>
             Cancel
           </Button>
           <Button color="red" onClick={handleConfirmDelete} disabled={isDeleting}>
@@ -304,11 +241,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
 
 function WorkspacePage() {
   const { workspaceId } = useParams()
-
-  if (!workspaceId) {
-    return null
-  }
-
+  if (!workspaceId) return null
   return (
     <WorkspaceProvider key={workspaceId} workspaceId={workspaceId}>
       <WorkspaceBoard workspaceId={workspaceId} />

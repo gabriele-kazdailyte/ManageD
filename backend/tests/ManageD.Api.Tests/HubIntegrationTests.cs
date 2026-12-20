@@ -111,9 +111,9 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     public async Task Flow_chart_can_be_created_at_a_position_and_updated_through_the_hub()
     {
         var (aliceId, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        await using var alice = _factory.CreateHubConnection(aliceId);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var created = NextEvent<AssetCreatedEvent>(alice, "AssetCreated");
         await alice.InvokeAsync("CreateAssetAt", workspaceId, "Flow Chart", TemplateType.FlowChart, (string?)null, 100f, 200f);
@@ -126,7 +126,7 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
 
         const string diagram = """{"shapes":[],"lines":[]}""";
         await alice.InvokeAsync("UpdateAsset", chart.Id, new AssetDelta(null, null, null, NoteContent: diagram));
-        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Equal(diagram, Assert.Single(state.Assets).NoteContent);
     }
 
@@ -134,9 +134,9 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     public async Task Maximum_length_flow_chart_can_be_updated_through_the_hub()
     {
         var (aliceId, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        await using var alice = _factory.CreateHubConnection(aliceId);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var created = NextEvent<AssetCreatedEvent>(alice, "AssetCreated");
         await alice.InvokeAsync("CreateAsset", workspaceId, "Large Flow Chart", TemplateType.FlowChart, (string?)null);
@@ -148,7 +148,7 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         Assert.Equal(50000, diagram.Length);
 
         await alice.InvokeAsync("UpdateAsset", chart.Id, new AssetDelta(null, null, null, NoteContent: diagram));
-        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         Assert.Equal(diagram, Assert.Single(state.Assets).NoteContent);
     }
