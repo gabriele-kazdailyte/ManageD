@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AssetSnapshot, TodoItem } from '../api/assets'
 import TodoAsset from './TodoAsset'
+import { render } from '../test/render'
 
 const item = (id: string, order: number, overrides: Partial<TodoItem> = {}): TodoItem => ({
   id,
@@ -195,10 +196,15 @@ describe('deleting', () => {
 })
 
 describe('deadlines', () => {
+  // The date field lives in a popover that opens from the item's date button.
+  const openDeadline = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) =>
+    user.click(screen.getByRole('button', { name }))
+
   it('sends the deadline once the typed date is complete and valid', async () => {
     const { asset, onUpdate, user } = setup()
 
-    await user.type(screen.getAllByPlaceholderText('YYYY/MM/DD')[0], '2026/12/24')
+    await openDeadline(user, 'Set deadline for "Task a"')
+    await user.type(screen.getByPlaceholderText('YYYY/MM/DD'), '2026/12/24')
 
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith(asset, { updated: [{ id: 'a', deadlineDate: '2026-12-24' }] })
   })
@@ -206,7 +212,8 @@ describe('deadlines', () => {
   it('sends nothing for an impossible date', async () => {
     const { onUpdate, user } = setup()
 
-    await user.type(screen.getAllByPlaceholderText('YYYY/MM/DD')[0], '2026/02/30')
+    await openDeadline(user, 'Set deadline for "Task a"')
+    await user.type(screen.getByPlaceholderText('YYYY/MM/DD'), '2026/02/30')
 
     expect(onUpdate).not.toHaveBeenCalled()
   })
@@ -214,15 +221,19 @@ describe('deadlines', () => {
   it('clearing the deadline sends clearDeadline', async () => {
     const { asset, onUpdate, user } = setup([item('a', 0, { deadlineDate: '2026-12-24' })])
 
+    await openDeadline(user, /^Due 2026-12-24/)
     await user.click(screen.getByLabelText('Clear deadline for "Task a"'))
 
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith(asset, { updated: [{ id: 'a', clearDeadline: true }] })
   })
 
-  it('shows the saved deadline', () => {
-    setup([item('a', 0, { deadlineDate: '2026-12-24' })])
+  it('shows the saved deadline and whether it was met', () => {
+    setup([item('a', 0, { deadlineDate: '2026-12-24' }), item('b', 1, { deadlineDate: '2026-11-01' })])
 
-    expect(screen.getByText('Due 2026/12/24')).toBeTruthy()
+    const upcoming = screen.getByRole('button', { name: /^Due 2026-12-24/ })
+    expect(upcoming.textContent).toBe('Dec 24')
+    expect(upcoming.getAttribute('aria-label')).toContain('deadline not passed')
+    expect(screen.getByRole('button', { name: /^Due 2026-11-01/ }).getAttribute('aria-label')).toContain('deadline passed')
   })
 })
 
