@@ -22,6 +22,16 @@
         "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4317",
         "OTEL_METRIC_EXPORT_INTERVAL": "3000"
       }
+    },
+    "grafana": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5093",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "OTEL_METRIC_EXPORT_INTERVAL": "15000"
+      }
     }
   }
 }

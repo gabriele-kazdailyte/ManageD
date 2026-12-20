@@ -2,6 +2,14 @@ import type { TodoItem } from '../api/assets'
 
 export type DeadlineStatus = 'pending' | 'missed' | 'on-time' | 'late'
 
+// What each status means in words, for screen readers and tooltips.
+export const DEADLINE_STATUS_LABEL: Record<DeadlineStatus, string> = {
+  pending: 'Not done, deadline not passed',
+  missed: 'Not done, deadline passed',
+  'on-time': 'Done on or before deadline',
+  late: 'Done after deadline',
+}
+
 function localDateKey(date: Date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')

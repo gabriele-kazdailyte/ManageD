@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { render } from './test/render'
 
 const alice = { id: 'user-1', username: 'alice', displayName: 'Alice Doe' }
 
@@ -145,6 +146,64 @@ describe('logging in and out', () => {
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't log out")
     expect(screen.queryByRole('heading', { name: 'Log in to ManageD' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy()
+  })
+})
+
+describe('a session that ends while the app is open', () => {
+  it('shows the login form, saying why, when a request gets a 401', async () => {
+    // Logged out in another tab, for example: the session check passed, but the cookie is gone by the next request.
+    serve({ ...loggedIn, 'GET /api/workspaces': () => json(401) })
+
+    renderApp()
+
+    expect(await loginHeading()).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('You were logged out. Log in again to continue.')
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/users/logout', expect.anything())
+  })
+
+  it('does not show that notice on a normal first visit', async () => {
+    serve({ 'GET /api/users/me': () => json(401) })
+
+    renderApp()
+
+    expect(await loginHeading()).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('creating a workspace sends only its name', async () => {
+    serve({ ...loggedIn, 'POST /api/workspaces': () => json(201, { id: 'ws-1', name: 'Roadmap' }) })
+    const user = renderApp()
+
+    // A workspace is created from the New workspace card on Home.
+    await user.click(await screen.findByRole('button', { name: 'New workspace' }))
+    await user.type(await screen.findByLabelText('Workspace name'), 'Roadmap')
+    await user.click(screen.getByRole('button', { name: 'Create workspace' }))
+
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/workspaces', expect.objectContaining({ method: 'POST' })),
+    )
+    const [, init] = fetchMock.mock.calls.find(([url, request]) => url === '/api/workspaces' && request?.method === 'POST')!
+    expect(JSON.parse(String(init?.body))).toEqual({ name: 'Roadmap' })
+  })
+})
+
+describe('workspace owners', () => {
+  it('shows Delete only on workspaces the user owns, or that have no owner', async () => {
+    serve({
+      ...loggedIn,
+      'GET /api/workspaces': () =>
+        json(200, [
+          { id: 'mine', name: 'Mine', ownerId: alice.id },
+          { id: 'theirs', name: 'Theirs', ownerId: 'someone-else' },
+          { id: 'old', name: 'Old', ownerId: null },
+        ]),
+    })
+
+    renderApp()
+
+    expect(await screen.findByRole('button', { name: 'Delete Mine' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete Old' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete Theirs' })).toBeNull()
   })
 })
 

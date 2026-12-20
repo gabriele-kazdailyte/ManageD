@@ -26,5 +26,13 @@ public class ManageDDbContext : DbContext
             user.Property(u => u.DisplayName).HasMaxLength(User.DisplayNameMaxLength);
             user.HasIndex(u => u.NormalizedUsername).IsUnique();
         });
+
+        // Separate from the many-to-many membership: the owner is also a member. If the owner's account is deleted,
+        // the workspace stays and becomes ownerless.
+        modelBuilder.Entity<Workspace>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(w => w.OwnerId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

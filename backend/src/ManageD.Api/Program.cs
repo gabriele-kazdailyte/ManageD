@@ -3,6 +3,7 @@ using ManageD.Api.Data;
 using ManageD.Api.Hubs;
 using ManageD.Api.Models;
 using ManageD.Api.Services;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ builder.Services.AddDbContext<ManageDDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<ManageDDbContext>("database");
+    .AddDbContextCheck<ManageDDbContext>("database", tags: ["ready"]);
 builder.Services.AddSingleton<AppMetrics>();
 builder.Services.AddMonitoring(builder.Configuration);
 
@@ -62,24 +63,41 @@ if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateOn
 {
     await using var scope = app.Services.CreateAsyncScope();
     var dbContext = scope.ServiceProvider.GetRequiredService<ManageDDbContext>();
+    app.Logger.LogInformation("Applying database migrations");
     await dbContext.Database.MigrateAsync();
+}
+else
+{
+    app.Logger.LogInformation("Automatic database migrations are turned off");
 }
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
+// In production the built frontend is copied into wwwroot, so the app and its API share one origin
+// (the session cookie is SameSite=Strict). In development wwwroot is empty and Vite serves the frontend.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapHealthChecks("/health");
+// Everything needs a login by default (SessionCookie). The health checks are for the host's probes, and the
+// frontend's pages must load before anyone can log in, so those stay open.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
+
+// Client-side routes (e.g. /workspaces/{id}) load the frontend, but unknown API paths stay a 404.
+app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
 

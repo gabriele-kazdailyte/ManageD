@@ -15,14 +15,16 @@ public class UserService : IUserService
     private const int SqliteConstraintError = 19;
     private readonly ManageDDbContext _dbContext;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly ILogger<UserService> _logger;
     // Shared by every instance: UserService is scoped, so a per-instance hash would be
     // computed during the login request and make unknown usernames slower than real ones.
     private static string? s_dummyHash;
 
-    public UserService(ManageDDbContext dbContext, IPasswordHasher<User> passwordHasher)
+    public UserService(ManageDDbContext dbContext, IPasswordHasher<User> passwordHasher, ILogger<UserService> logger)
     {
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
+        _logger = logger;
 
         LazyInitializer.EnsureInitialized(
             ref s_dummyHash,
@@ -62,6 +64,8 @@ public class UserService : IUserService
             return Result<UserSummary>.Conflict(UsernameTakenError);
         }
 
+        _logger.LogInformation("User {UserId} registered", user.Id);
+
         return Result<UserSummary>.Created(ToSummary(user));
     }
 
@@ -73,6 +77,7 @@ public class UserService : IUserService
         if (user is null)
         {
             _passwordHasher.VerifyHashedPassword(new User(), s_dummyHash!, password);
+            _logger.LogWarning("Failed login for {Username}: no such user", username);
             return Result<UserSummary>.Unauthorized(InvalidLoginError);
         }
 
@@ -80,6 +85,7 @@ public class UserService : IUserService
 
         if (verification == PasswordVerificationResult.Failed)
         {
+            _logger.LogWarning("Failed login for {Username}: wrong password", username);
             return Result<UserSummary>.Unauthorized(InvalidLoginError);
         }
 
@@ -89,6 +95,8 @@ public class UserService : IUserService
             user.PasswordHash = _passwordHasher.HashPassword(user, password);
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
+
+        _logger.LogInformation("User {UserId} logged in", user.Id);
 
         return Result<UserSummary>.Ok(ToSummary(user));
     }

@@ -1,3 +1,4 @@
 namespace ManageD.Api.Dtos;
 
-public record WorkspaceSummary(Guid Id, string Name);
+// OwnerId is null for workspaces made before owners existed.
+public record WorkspaceSummary(Guid Id, string Name, Guid? OwnerId);

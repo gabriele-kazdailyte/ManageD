@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace ManageD.Api.Tests;
 
@@ -173,12 +174,33 @@ public class UsersApiTests : IClassFixture<ManageDFactory>
     }
 
     [Fact]
+    public async Task Failed_logins_are_logged_as_warnings()
+    {
+        using var logged = _factory.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddFakeLogging()));
+        var client = logged.CreateClient();
+        var username = NewUsername();
+        var unknown = NewUsername("nobody");
+        await client.PostAsJsonAsync("/api/users", new { username, password = Password, displayName = "Alice" });
+
+        await client.PostAsJsonAsync("/api/users/login", new { username, password = "wrong password" });
+        await client.PostAsJsonAsync("/api/users/login", new { username = unknown, password = Password });
+
+        var warnings = logged.Services.GetFakeLogCollector().GetSnapshot()
+            .Where(log => log.Category == typeof(UserService).FullName && log.Level == LogLevel.Warning)
+            .Select(log => log.Message)
+            .ToList();
+        Assert.Equal([$"Failed login for {username}: wrong password", $"Failed login for {unknown}: no such user"], warnings);
+    }
+
+    [Fact]
     public async Task Get_returns_the_username_and_display_name()
     {
         var username = NewUsername();
         var registered = await (await RegisterAsync(username)).Content.ReadFromJsonAsync<UserSummary>();
 
-        var user = await _factory.CreateClient().GetFromJsonAsync<UserSummary>($"/api/users/{registered!.Id}");
+        // Looking users up needs a login, but any logged-in user can do it.
+        var reader = await _factory.CreateUserAsync("Reader");
+        var user = await reader.Client.GetFromJsonAsync<UserSummary>($"/api/users/{registered!.Id}");
 
         Assert.Equal(registered, user);
     }

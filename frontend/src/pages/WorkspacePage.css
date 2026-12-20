@@ -1,29 +1,60 @@
-.workspace-view-switch {
+/* The area under the top bar: the board or the calendar, and the banner that floats over it. */
+.workspace-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
   display: flex;
-  gap: 4px;
-  padding: 8px 16px 0;
-  background: var(--panel);
+  flex-direction: column;
 }
 
-.workspace-view-switch button {
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: 7px 7px 0 0;
-  background: transparent;
+.workspace-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.board-empty {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 32px 28px;
+  border-radius: 28px;
+  background: var(--surface);
+  text-align: center;
+  box-shadow: 0 1px 0 rgba(28, 43, 43, 0.06), 0 2px 4px rgba(28, 43, 43, 0.05), 0 14px 28px -10px rgba(28, 43, 43, 0.2);
+}
+
+.board-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 18px;
+  background: var(--accent-bg);
+  color: var(--accent-hover);
+}
+
+.board-empty h2 {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.board-empty p {
+  margin: 0 0 12px;
+  font-size: var(--t-body);
   color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  text-wrap: pretty;
 }
 
-.workspace-view-switch button:hover {
-  color: var(--text-h);
-}
-
-.workspace-view-switch .workspace-view-switch__active {
-  border-color: var(--border);
-  border-bottom-color: var(--panel);
-  background: var(--bg);
-  color: var(--text-h);
-  font-weight: 600;
+.board-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }

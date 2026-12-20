@@ -6,7 +6,7 @@ Frontend (React) talks to two backend entry points: a REST API for users, worksp
 
 The rule: anything other people on a workspace need to see live — assets, their items, their layout — changes only through the hub. REST covers what happens before a workspace is joined (identity, creating workspaces, adding members) and plain reads.
 
-Containment: a **User** belongs to one or more **Workspace**s. A **Workspace** contains **Asset**s — a wrapper around a typed content object (`TemplateType`, `Todo` only for alpha). Workspace membership gates what's listed for a user; it isn't role-based — RBAC (owner/editor/viewer per asset) stays out of scope, see `alpha.md`.
+Containment: a **User** belongs to one or more **Workspace**s. A **Workspace** contains **Asset**s — a wrapper around a typed content object (`TemplateType`, `Todo` only for alpha). Workspace membership gates who can see a workspace, and its owner (the creator) is the only one who can delete it or add members. Finer roles (owner/editor/viewer per asset) stay out of scope, see `alpha.md`.
 
 CORS is enabled from the start, for both the REST API and the hub, with allowed origins read from configuration so production can set its own. Credentials are allowed, so origins are listed explicitly, never a wildcard.
 
@@ -37,6 +37,7 @@ Exact request/response/payload shapes are in `api-contract.md` — this doc cove
 | `Id` | uuid | Identity. |
 | `Name` | string | Workspace name. |
 | `CreatedAt` | datetime, UTC | When it was created. |
+| `OwnerId` | uuid, nullable, ForeignKey→User | The creator, who alone can delete it or add members. Null for workspaces made before owners existed (any member manages those), and set to null if the owner's account is deleted. |
 | `Users` | many-to-many navigation | Members. Membership gates what is listed for a user. |
 | `Assets` | one-to-many navigation | The assets on this workspace. |
 
@@ -93,20 +94,20 @@ ASP.NET Core cookie authentication, set up in `SessionCookie`.
 - **Signing in:** login and register call `SignInAsync` with one claim, `NameIdentifier` = the user's id. Names aren't put in the cookie, so a renamed user never carries a stale one; they're read from the database.
 - **The cookie:** `manageD.session`, encrypted and signed with ASP.NET Core Data Protection, so a client can't read it or change the id inside. `HttpOnly` keeps it away from page scripts, `SameSite=Strict` stops other sites from making the browser send it (CSRF), and it's marked `Secure` when the request came over https. It's persistent, lasts 7 days and slides: using the app renews it.
 - **401, not a redirect:** cookie auth normally redirects to a login page; `SessionCookie` answers `401`/`403` instead, as an API should.
-- **Reading the user:** controllers use `ApiControllerBase.CurrentUserId`, which is null without a session.
-- **Same site only:** the frontend talks to the API through the Vite proxy, so the cookie never has to cross sites.
-- **Known limit:** the session isn't stored on the server. Logging out deletes the browser's cookie, but a copy taken before that keeps working until it expires. Revoking sessions would need them stored in the database.
-
-**Not enforced yet:** only `GET /api/users/me` requires a session. The workspace endpoints and the hub still take a `userId` from the client and trust it, so a crafted request can still name another user's id. The next step is to require a session everywhere, take the user from `CurrentUserId` and the hub's `Context.UserIdentifier`, and check workspace membership on every workspace endpoint.
+- **Login required by default:** `SessionCookie` sets an authorization fallback policy that requires a logged-in user, so every endpoint and the hub need a session unless marked otherwise. Only register, login and logout (`[AllowAnonymous]`), the health checks, OpenAPI in development, and the frontend's own pages and files are open. A new endpoint is protected without anyone remembering to.
+- **Reading the user:** controllers use `ApiControllerBase.CurrentUserId`; the hub reads `Context.UserIdentifier`, which SignalR fills from the same claim. No request carries the caller's id, so nobody can act as someone else by sending theirs.
+- **Same site only:** in development the frontend talks to the API through the Vite proxy, and in production the backend serves the built frontend itself, so the cookie never has to cross sites.
+- **Known limits:** the session isn't stored on the server. Logging out deletes the browser's cookie, but a copy taken before that keeps working until it expires; revoking sessions would need them stored in the database. The hub checks the cookie only when a connection opens, so a connection opened before logging out stays usable until it closes.
 
 ### WorkspacesController — `/api/workspaces`
 
 | Endpoint | Description |
 |---|---|
-| `POST /api/workspaces` | Creates a workspace and adds the creator as its first member. |
-| `GET /api/workspaces?userId=` | Lists workspaces the given user is a member of. `userId` is required. |
-| `POST /api/workspaces/{id}/members` | Adds a user to the workspace, looked up by `username` (case-insensitive). No permission check — any caller can add any existing username, consistent with alpha having no real auth. |
-| `DELETE /api/workspaces/{id}` | Deletes a workspace. |
+| `POST /api/workspaces` | Creates a workspace and adds the logged-in user as its first member. |
+| `GET /api/workspaces` | Lists the workspaces the logged-in user is a member of. |
+| `GET /api/workspaces/{id}/members` | Lists the members. Members only. |
+| `POST /api/workspaces/{id}/members` | Adds a user to the workspace, looked up by `username` (case-insensitive). Owner only; other members get `403`. |
+| `DELETE /api/workspaces/{id}` | Deletes a workspace. Owner only; other members get `403`. |
 
 ### AssetsController — `/api/assets`
 
@@ -118,7 +119,7 @@ Assets are created (optionally seeded from a preset), updated and deleted throug
 
 Validation failures return the framework-default 400 `application/problem+json` body. A missing workspace/user returns an empty 404.
 
-Membership is not a security boundary for REST — there's no auth to make that meaningful yet. It governs what's *listed* for a user. The hub does check it: `JoinWorkspace` asks `WorkspaceService.IsMemberAsync` and rejects non-members. The `userId` is still sent by the client, so this stops mistakes, not impersonation.
+Membership is the access rule: only members of a workspace can list its members, add people, delete it, or join it on the hub. `WorkspaceService` takes the caller's id (`requesterId`) and treats a workspace they aren't a member of exactly like a missing one, so a non-member gets the same `404` and can't learn which workspace ids exist. On top of that, the owner (`Workspace.OwnerId`, the creator) is the only one who can delete the workspace or add members; another member gets `Result.Forbidden`, which the controller turns into a `403` with a message. So the three answers mean different things: `404` you can't see it, `403` you can see it but this isn't yours to do, `2xx` done. A workspace with no owner (made before owners existed) can be managed by any member. Per-asset roles (RBAC) are still deferred.
 
 ## SignalR Hub — `WorkspaceHub` at `/hubs/workspace`
 
@@ -128,7 +129,7 @@ One group per workspace. A connection joins a workspace and receives every chang
 
 | Method | Description |
 |---|---|
-| `JoinWorkspace(workspaceId, userId)` | Adds the connection to the workspace's group, registers presence, notifies the group, and returns the workspace's current state: every asset with its items, plus who is already viewing. The group is joined *before* the state is read, so no change can slip between the read and the first broadcast. |
+| `JoinWorkspace(workspaceId)` | Joins as the logged-in user (from the session, never from an argument), checks they're a member, then adds the connection to the workspace's group, registers presence, notifies the group, and returns the workspace's current state: every asset with its items, plus who is already viewing. The group is joined *before* the state is read, so no change can slip between the read and the first broadcast. |
 | `LeaveWorkspace(workspaceId)` | Removes the connection from the group and presence. |
 | `CreateAsset(workspaceId, title, templateType?, presetName?)` | Creates an asset. `templateType` defaults to `Todo`. If `presetName` names a server-defined preset, the asset is created with that template's items; otherwise it is empty. The client sends only the name, never item content, and an unknown name throws a `HubException`. Seeding happens only here — templates can't be applied to an existing asset. |
 | `CreateAssetAt(workspaceId, title, templateType?, presetName?, x?, y?)` | Same as `CreateAsset`, and the new asset is stored at `x`, `y`. A missing or `null` coordinate is 0; a non-finite one throws a `HubException`. SignalR matches hub methods by name and exact argument count, so this is a separate method: adding optional arguments to `CreateAsset` would break clients that still send four. |
@@ -260,7 +261,7 @@ Context + `useReducer`, scoped to the workspace canvas (the one screen with real
 ## Frontend Flow
 
 1. On boot, ask the server who is logged in with `GET /api/users/me`; the browser sends the session cookie by itself, and the app never reads it. Nothing is shown for the first second, so a logged-in user doesn't see the login form flash; after that a "Loading…" line shows, so a slow server doesn't leave the page blank. A `401` shows the login screen: log in with `POST /api/users/login` or create an account with `POST /api/users`, both of which start the session. If the server can't be reached, a "Can't reach the server" screen offers to try again. Logging out calls `POST /api/users/logout` and returns to the login screen at `/`. If that request fails the user stays logged in and the profile menu says so, because the cookie is still valid: showing the login form anyway would let the next person on a shared computer reload into the account. The user isn't saved in the browser; the old `manageD.identity` localStorage entry from before sessions is deleted on boot.
-2. `/` lists the user's workspaces (`GET /api/workspaces?userId=`); creating one calls `POST /api/workspaces` and navigates into it.
+2. `/` lists the user's workspaces (`GET /api/workspaces`); creating one calls `POST /api/workspaces` and navigates into it. Requests that need a login go through `apiFetch` (`api/session.ts`): a `401` from any of them, or the hub refusing to connect with one, means the session ended (logged out in another tab, expired), so the app shows the login form with "You were logged out. Log in again to continue."
 3. `/workspaces/:workspaceId` is the canvas. Opening it connects to the hub and calls `JoinWorkspace`, whose response replaces state entirely. This runs on every connect, including reconnects after a dropped connection, so the client never resumes from state that might have missed edits made while it was offline. Events that arrive while the join is in flight are buffered and applied after the response, since the response may be older than they are.
 4. Creating an asset (optionally from a preset) and deleting one happen on the canvas through the hub (`CreateAsset`, `DeleteAsset`). The preset list for the picker comes from `GET /api/assets/presets`; the chosen name goes in `CreateAsset`.
 5. Editing builds a delta, applies it locally right away (`LOCAL_EDIT`), then sends it with `UpdateAsset`. It is sent on commit (enter, blur, toggle, end of a drag), not per keystroke. The broadcast `AssetUpdated` is applied too; it is idempotent, so the sender's own echo changes nothing.

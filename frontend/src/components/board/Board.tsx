@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Skeleton } from '@mantine/core'
 import {
   Background,
   BackgroundVariant,
@@ -29,6 +30,7 @@ import {
   type BoardPoint,
   type BoardView,
 } from './boardModel'
+import StatusBanner from '../StatusBanner'
 import NoteNode from './NoteNode'
 import TodoNode from './TodoNode'
 import FlowChartNode from './FlowChartNode'
@@ -43,6 +45,10 @@ type BoardProps = {
   assets: AssetSnapshot[]
   isLoading: boolean
   error: string | null
+  // How the error banner looks: a connection that should come back by itself gets a spinner.
+  errorTone?: 'error' | 'warn'
+  // Shown in the middle of the board while it has no cards.
+  emptyState?: ReactNode
   deletingIds: ReadonlySet<string>
   // position is where the card should go, in board coordinates
   onDrop: (event: React.DragEvent<HTMLElement>, position: BoardPoint) => void
@@ -69,6 +75,8 @@ function Flow({
   assets,
   isLoading,
   error,
+  errorTone,
+  emptyState,
   deletingIds,
   onDelete,
   onUpdate,
@@ -231,10 +239,25 @@ function Flow({
       >
         <Background variant={BackgroundVariant.Dots} gap={22} />
         <Controls />
-        <MiniMap pannable zoomable />
+        <MiniMap
+          pannable
+          zoomable
+          nodeBorderRadius={4}
+          nodeColor={(node) => (node.type === 'note' ? '#fbe9a0' : '#6fb3b8')}
+        />
+        {/* Inside the flow, so a card dropped on this box still lands on the board. And not when something went
+            wrong: a board that failed to load would otherwise look as if its cards were gone. */}
+        {!isLoading && !error && assets.length === 0 && emptyState ? <div className="board__empty">{emptyState}</div> : null}
       </ReactFlow>
-      {error ? <p className="board__error" role="alert">{error}</p> : null}
-      {isLoading ? <div className="board__overlay">Loading…</div> : null}
+      <StatusBanner message={error} tone={errorTone} />
+      {isLoading ? (
+        <div className="board__loading" role="status">
+          <span className="board__sr-only">Loading…</span>
+          <Skeleton height={190} width={260} radius={22} />
+          <Skeleton height={250} width={260} radius={22} mt={36} />
+          <Skeleton height={150} width={260} radius={22} mt={12} />
+        </div>
+      ) : null}
     </BoardActionsContext.Provider>
   )
 }

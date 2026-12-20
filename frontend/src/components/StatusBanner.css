@@ -1,0 +1,26 @@
+.status-banner {
+  position: absolute;
+  z-index: 7;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: var(--t-body);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px rgba(28, 43, 43, 0.06), 0 8px 20px -6px rgba(28, 43, 43, 0.25);
+}
+
+.status-banner--warn {
+  background: #fff4cc;
+  color: #5a4600;
+}
+
+.status-banner--error {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}

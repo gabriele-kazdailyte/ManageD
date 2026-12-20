@@ -10,7 +10,7 @@ Types: `uuid` = string, `datetime` = ISO 8601 string, UTC, `templateType` = enum
 
 Logging in or registering sets a `manageD.session` cookie. The browser sends it with every request by itself, so the frontend never handles it: the cookie is `HttpOnly` (page scripts can't read it) and `SameSite=Strict` (it isn't sent on requests that start on another site). It lasts 7 days, renewed while the app is used, and survives closing the browser. It holds only the user ID, encrypted and signed by the server, so it can't be read or edited.
 
-**Not enforced yet:** only `GET /api/users/me` requires the cookie. The other endpoints and the hub still take a `userId` from the client, as described below. Requiring a session everywhere is the next backend change.
+**Every endpoint needs the cookie** except register, login and logout (and the `/health/*` checks). Without a valid session the answer is a `401` with an empty body, and the hub refuses to connect. The server takes the user from the cookie: no request says who the caller is, so nobody can act as someone else by sending their ID.
 
 ### `POST /api/users`
 
@@ -62,7 +62,7 @@ No valid session is a `401` with an empty body. If the session's user has been d
 
 ### `GET /api/users/{id}`
 
-`id` must be a uuid; anything else is a `404`.
+Any logged-in user can look up any user. `id` must be a uuid; anything else is a `404`.
 
 Response `200`:
 ```json
@@ -72,40 +72,42 @@ No user response ever includes the password or its hash.
 
 ### `POST /api/workspaces`
 
+Creates a workspace with the logged-in user as its first member and its owner.
+
 Request:
 ```json
-{ "name": "string", "creatorUserId": "uuid" }
+{ "name": "string" }
 ```
 Response `201`:
 ```json
-{ "id": "uuid", "name": "string" }
+{ "id": "uuid", "name": "string", "ownerId": "uuid" }
 ```
 
-### `GET /api/workspaces?userId={uuid}`
+### `GET /api/workspaces`
 
-`userId` is required — lists only workspaces that user is a member of.
+Lists the workspaces the logged-in user is a member of. `ownerId` is the owner's user id, or `null` for a workspace made before owners existed (any member can manage those).
 
 Response `200`:
 ```json
 [
-  { "id": "uuid", "name": "string" }
+  { "id": "uuid", "name": "string", "ownerId": "uuid | null" }
 ]
 ```
 
 ### `GET /api/workspaces/{id}/members`
 
-Lists the workspace's members, sorted by display name.
+Lists the workspace's members, sorted by display name. Only members can see them: for anyone else it's the same `404` as a workspace that doesn't exist, so a guessed ID reveals nothing.
 
 Response `200`:
 ```json
 [
-  { "id": "uuid", "displayName": "string" }
+  { "id": "uuid", "displayName": "string", "isOwner": false }
 ]
 ```
 
 ### `POST /api/workspaces/{id}/members`
 
-Adds a user to the workspace by username. The lookup ignores capitals and surrounding spaces, like login. Adding someone who is already a member is not an error, so the same request can safely be sent twice.
+Adds a user to the workspace by username. Only the owner can add people: another member gets a `403` with `detail` `"Only the workspace owner can do that."`. The lookup ignores capitals and surrounding spaces, like login. Adding someone who is already a member is not an error, so the same request can safely be sent twice.
 
 Request:
 ```json
@@ -115,14 +117,14 @@ Request:
 
 Response `201` (the user was added) or `200` (the user was already a member):
 ```json
-{ "id": "uuid", "displayName": "string" }
+{ "id": "uuid", "displayName": "string", "isOwner": false }
 ```
 
-A missing workspace or user is a `404` with a `detail` message saying which one (`"Workspace not found."` / `"No user with that username exists."`), see Errors.
+A missing workspace or user is a `404` with a `detail` message saying which one (`"Workspace not found."` / `"No user with that username exists."`), see Errors. A workspace the caller isn't a member of counts as missing.
 
 ### `DELETE /api/workspaces/{id}`
 
-Response: `204`, empty body.
+Only the owner can delete the workspace. Response: `204`, empty body. Another member gets a `403` with `detail` `"Only the workspace owner can do that."`, and a missing workspace, or one the caller isn't a member of, is a `404`.
 
 ### `GET /api/assets/presets`
 
@@ -142,13 +144,14 @@ Assets themselves are created, read and deleted through the hub, see below.
 - Validation failure (e.g. empty `name` or `displayName`, a username with a space, a short password): `400`, framework-default `application/problem+json` body.
 - Taken username on register: `409`, `application/problem+json` body with a `detail` message.
 - Failed login: `401`, `application/problem+json` body with a `detail` message.
-- Missing or invalid session (`GET /api/users/me`): `401`, empty body.
+- Missing or invalid session (every endpoint but register, login and logout): `401`, empty body.
 - Rate limit: register and login are limited per IP address (by default 10 registers and 5 logins a minute, set under `RateLimits` in appsettings). Going over gives a `429` with an empty body.
-- Missing workspace/user: `404`, empty body. The exception is `POST /api/workspaces/{id}/members`, where either the workspace or the user can be missing: its `404` has an `application/problem+json` body whose `detail` says which one.
+- A member who isn't the owner deleting the workspace or adding a member: `403`, `application/problem+json` body with a `detail` message.
+- Missing workspace/user, or a workspace the caller isn't a member of: `404`, empty body. The exception is `POST /api/workspaces/{id}/members`, where either the workspace or the user can be missing: its `404` has an `application/problem+json` body whose `detail` says which one.
 
 ## Hub — `/hubs/workspace`
 
-One group per workspace. Types shared by several shapes below:
+Connecting needs the session cookie; without one, the negotiate request is a `401` and the connection never opens. The cookie is checked only when the connection opens, so a connection that was open before logging out stays open until it closes. One group per workspace. Types shared by several shapes below:
 
 ```json
 // item
@@ -184,7 +187,7 @@ Field meanings: `asset.x` and `asset.y` are canvas coordinates in pixels (any fi
 
 | Method | Args |
 |---|---|
-| `JoinWorkspace` | `workspaceId: uuid, userId: uuid` — returns the workspace state, see below |
+| `JoinWorkspace` | `workspaceId: uuid` — joins as the logged-in user and returns the workspace state, see below |
 | `LeaveWorkspace` | `workspaceId: uuid` |
 | `CreateAsset` | `workspaceId: uuid, title: string, templateType: templateType \| null, presetName: string \| null` — `templateType` `null` means `Todo`; `presetName` `null` means an empty asset, a known name seeds the asset with that template's items, an unknown name throws a `HubException` |
 | `CreateAssetAt` | `workspaceId: uuid, title: string, templateType: templateType \| null, presetName: string \| null, x: number \| null, y: number \| null` — same as `CreateAsset`, and the new asset is placed at `x`, `y` (`null` means 0; a non-finite number throws a `HubException`). `CreateAsset` is unchanged and creates at (0,0); SignalR needs the exact argument count, so a position can't be an optional extra argument on it |

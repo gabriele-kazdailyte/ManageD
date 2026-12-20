@@ -3,6 +3,11 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../../api/assets'
 import Board from './Board'
 import { assetsToNodes, handleBeforeDelete } from './boardModel'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import type { AssetSnapshot } from '../../api/assets'
+import Board from './Board'
+import { render } from '../../test/render'
 
 beforeAll(() => {
   globalThis.ResizeObserver = class {
