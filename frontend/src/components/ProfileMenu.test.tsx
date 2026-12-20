@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UserContext } from '../context/UserContext'
+import { render } from '../test/render'
 import ProfileMenu from './ProfileMenu'
 
 const identity = { userId: 'user-1', username: 'alice', displayName: 'Alice Doe' }

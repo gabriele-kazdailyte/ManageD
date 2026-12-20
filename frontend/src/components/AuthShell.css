@@ -1,0 +1,202 @@
+.auth-shell {
+  position: relative;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: var(--panel);
+  background-image: radial-gradient(rgba(28, 43, 43, 0.17) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+/* The card the screens put in the middle. */
+.auth-card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 420px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 32px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 rgba(28, 43, 43, 0.06), 0 2px 4px rgba(28, 43, 43, 0.05), 0 24px 48px -16px rgba(28, 43, 43, 0.28);
+}
+
+.auth-card--center {
+  align-items: center;
+  text-align: center;
+}
+
+.auth-card__brand {
+  font-family: var(--heading);
+  font-size: var(--t-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+}
+
+.auth-card h1 {
+  margin: 4px 0 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.auth-card__lead {
+  margin: -6px 0 6px;
+  font-size: var(--t-body);
+  line-height: 1.5;
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.auth-card__notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-size: var(--t-body);
+  line-height: 1.4;
+}
+
+.auth-card__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: var(--t-body);
+  line-height: 1.4;
+}
+
+.auth-card__switch {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: var(--t-body);
+  color: var(--text);
+}
+
+.auth-card__switch button {
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-card__switch button:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.auth-card .mantine-InputWrapper-description {
+  font-size: var(--t-cap);
+}
+
+.auth-card .mantine-InputWrapper-error {
+  font-size: var(--t-cap);
+  font-weight: 500;
+}
+
+/* 16px stops mobile Safari zooming into a focused field. */
+.auth-card .mantine-Input-input {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.auth-shell__decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.auth-shell__shape {
+  position: absolute;
+  width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 18px;
+  border-radius: 22px;
+  background: var(--shape-bg);
+  box-shadow: 0 1px 0 rgba(28, 43, 43, 0.06), 0 14px 28px -10px rgba(28, 43, 43, 0.22);
+  overflow: hidden;
+}
+
+.auth-shell__shape-head {
+  height: 36px;
+  margin-bottom: 6px;
+  background: var(--shape-head);
+}
+
+.auth-shell__shape-line {
+  display: block;
+  height: 8px;
+  margin-left: 16px;
+  border-radius: 999px;
+  background: rgba(28, 43, 43, 0.12);
+}
+
+.auth-shell__shape--a {
+  top: 9%;
+  left: 8%;
+  transform: rotate(-7deg);
+}
+
+.auth-shell__shape--b {
+  bottom: 10%;
+  left: 14%;
+  transform: rotate(5deg);
+}
+
+.auth-shell__shape--c {
+  top: 12%;
+  right: 10%;
+  transform: rotate(6deg);
+}
+
+.auth-shell__shape--d {
+  bottom: 8%;
+  right: 8%;
+  transform: rotate(-5deg);
+}
+
+@media (max-width: 1100px) {
+  .auth-shell__decor {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 24px 20px;
+  }
+
+  .auth-card h1 {
+    font-size: 28px;
+  }
+}
+
+.auth-card__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--accent-bg);
+  color: var(--accent-hover);
+}

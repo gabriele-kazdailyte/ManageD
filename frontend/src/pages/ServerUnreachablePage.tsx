@@ -1,5 +1,6 @@
-// Shares the login page's card, since it shows in the same place: before anyone is logged in.
-import './LoginPage.css'
+import { Button } from '@mantine/core'
+import { IconPlugConnectedX } from '@tabler/icons-react'
+import AuthShell from '../components/AuthShell'
 
 type ServerUnreachablePageProps = {
   onRetry: () => void
@@ -9,17 +10,20 @@ type ServerUnreachablePageProps = {
 // either, and the user may well be logged in already.
 function ServerUnreachablePage({ onRetry }: ServerUnreachablePageProps) {
   return (
-    <div className="login-page">
-      <div className="login-form">
+    <AuthShell>
+      <div className="auth-card auth-card--center">
+        <span className="auth-card__icon" aria-hidden="true">
+          <IconPlugConnectedX size={28} stroke={2} />
+        </span>
         <h1>Can't reach the server</h1>
-        <p className="login-form__hint" role="alert">
+        <p className="auth-card__lead" role="alert">
           Check that the backend is running, then try again.
         </p>
-        <button type="button" className="login-form__submit" onClick={onRetry}>
+        <Button size="md" fullWidth onClick={onRetry}>
           Try again
-        </button>
+        </Button>
       </div>
-    </div>
+    </AuthShell>
   )
 }
 
