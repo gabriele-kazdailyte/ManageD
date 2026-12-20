@@ -8,6 +8,8 @@ namespace ManageD.Api.Services;
 
 public class WorkspaceService : IWorkspaceService
 {
+    public const string OwnerOnlyError = "Only the workspace owner can do that.";
+
     private readonly ManageDDbContext _dbContext;
 
     public WorkspaceService(ManageDDbContext dbContext)
@@ -29,13 +31,14 @@ public class WorkspaceService : IWorkspaceService
             Id = Guid.NewGuid(),
             Name = name.Trim(),
             CreatedAt = DateTime.UtcNow,
+            OwnerId = creator.Id,
         };
         workspace.Users.Add(creator);
 
         _dbContext.Workspaces.Add(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return Result<WorkspaceSummary>.Created(new WorkspaceSummary(workspace.Id, workspace.Name));
+        return Result<WorkspaceSummary>.Created(new WorkspaceSummary(workspace.Id, workspace.Name, workspace.OwnerId));
     }
 
     // Returns NotFound when the user doesn't exist.
@@ -48,30 +51,37 @@ public class WorkspaceService : IWorkspaceService
 
         var workspaces = await _dbContext.Workspaces.AsNoTracking()
             .Where(workspace => workspace.Users.Any(user => user.Id == userId))
-            .Select(workspace => new WorkspaceSummary(workspace.Id, workspace.Name))
+            .Select(workspace => new WorkspaceSummary(workspace.Id, workspace.Name, workspace.OwnerId))
             .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<WorkspaceSummary>>.Ok(workspaces);
     }
 
     // The methods that take a requesterId act on behalf of that user, and treat a workspace they aren't a member of
-    // exactly like one that doesn't exist, so outsiders can't learn which workspace IDs are real.
+    // exactly like one that doesn't exist, so outsiders can't learn which workspace IDs are real. Members who may see
+    // the workspace but not manage it get Forbidden (403) instead.
 
     public async Task<Result<IReadOnlyList<MemberSummary>>> ListMembersAsync(
         Guid workspaceId,
         Guid requesterId,
         CancellationToken cancellationToken)
     {
-        if (!await IsMemberAsync(workspaceId, requesterId, cancellationToken))
+        var workspace = await _dbContext.Workspaces.AsNoTracking()
+            .Where(w => w.Id == workspaceId && w.Users.Any(user => user.Id == requesterId))
+            .Select(w => new { w.OwnerId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (workspace is null)
         {
             return Result<IReadOnlyList<MemberSummary>>.NotFound();
         }
 
+        var ownerId = workspace.OwnerId;
         var members = await _dbContext.Users
             .AsNoTracking()
-            .Where(user => user.Workspaces.Any(workspace => workspace.Id == workspaceId))
+            .Where(user => user.Workspaces.Any(w => w.Id == workspaceId))
             .OrderBy(user => user.DisplayName)
-            .Select(user => new MemberSummary(user.Id, user.DisplayName))
+            .Select(user => new MemberSummary(user.Id, user.DisplayName, user.Id == ownerId))
             .ToListAsync(cancellationToken);
 
         return Result<IReadOnlyList<MemberSummary>>.Ok(members);
@@ -90,6 +100,11 @@ public class WorkspaceService : IWorkspaceService
             return Result<MemberSummary>.NotFound("Workspace not found.");
         }
 
+        if (!CanManage(workspace, requesterId))
+        {
+            return Result<MemberSummary>.Forbidden(OwnerOnlyError);
+        }
+
         // Same normalizing as login, so "Marius" and "marius" find the same user.
         var normalizedUsername = User.NormalizeUsername(username);
         var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.NormalizedUsername == normalizedUsername, cancellationToken);
@@ -99,7 +114,7 @@ public class WorkspaceService : IWorkspaceService
             return Result<MemberSummary>.NotFound("No user with that username exists.");
         }
 
-        var member = new MemberSummary(user.Id, user.DisplayName);
+        var member = new MemberSummary(user.Id, user.DisplayName, user.Id == workspace.OwnerId);
 
         if (workspace.Users.Any(existing => existing.Id == user.Id))
         {
@@ -112,7 +127,7 @@ public class WorkspaceService : IWorkspaceService
         return Result<MemberSummary>.Created(member);
     }
 
-    public async Task<bool> DeleteAsync(Guid workspaceId, Guid requesterId, CancellationToken cancellationToken)
+    public async Task<Result<WorkspaceSummary>> DeleteAsync(Guid workspaceId, Guid requesterId, CancellationToken cancellationToken)
     {
         var workspace = await _dbContext.Workspaces.FirstOrDefaultAsync(
             w => w.Id == workspaceId && w.Users.Any(user => user.Id == requesterId),
@@ -120,12 +135,24 @@ public class WorkspaceService : IWorkspaceService
 
         if (workspace is null)
         {
-            return false;
+            return Result<WorkspaceSummary>.NotFound();
+        }
+
+        if (!CanManage(workspace, requesterId))
+        {
+            return Result<WorkspaceSummary>.Forbidden(OwnerOnlyError);
         }
 
         _dbContext.Workspaces.Remove(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
-        return true;
+        return Result<WorkspaceSummary>.Ok(new WorkspaceSummary(workspace.Id, workspace.Name, workspace.OwnerId));
+    }
+
+    // Deleting and adding members are for the owner. A workspace from before owners existed has none, so any member
+    // keeps managing it as before.
+    private static bool CanManage(Workspace workspace, Guid requesterId)
+    {
+        return workspace.OwnerId is null || workspace.OwnerId == requesterId;
     }
 
     public Task<bool> IsMemberAsync(Guid workspaceId, Guid userId, CancellationToken cancellationToken)

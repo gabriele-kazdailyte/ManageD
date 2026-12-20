@@ -30,7 +30,7 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var member = await response.Content.ReadFromJsonAsync<MemberSummary>();
-        Assert.Equal(new MemberSummary(bob.Id, "Bob"), member);
+        Assert.Equal(new MemberSummary(bob.Id, "Bob", IsOwner: false), member);
 
         var members = await alice.Client
             .GetFromJsonAsync<List<MemberSummary>>($"/api/workspaces/{workspaceId}/members");

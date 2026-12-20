@@ -147,20 +147,6 @@ public class WorkspacesApiTests : IClassFixture<ManageDFactory>
     }
 
     [Fact]
-    public async Task Any_member_can_delete_the_workspace()
-    {
-        var alice = await _factory.CreateUserAsync("Alice");
-        var bob = await _factory.CreateUserAsync("Bob");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
-        await _factory.AddMemberAsync(workspaceId, alice, bob);
-
-        var response = await bob.Client.DeleteAsync($"/api/workspaces/{workspaceId}");
-
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.Empty(await ListAsync(alice));
-    }
-
-    [Fact]
     public async Task Delete_of_an_unknown_workspace_returns_404()
     {
         var alice = await _factory.CreateUserAsync("Alice");

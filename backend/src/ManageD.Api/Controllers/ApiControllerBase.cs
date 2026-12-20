@@ -24,6 +24,7 @@ public abstract class ApiControllerBase : ControllerBase
             ResultStatus.NotFound => Problem(detail: result.Error, statusCode: StatusCodes.Status404NotFound),
             ResultStatus.Conflict => Problem(detail: result.Error, statusCode: StatusCodes.Status409Conflict),
             ResultStatus.Unauthorized => Problem(detail: result.Error, statusCode: StatusCodes.Status401Unauthorized),
+            ResultStatus.Forbidden => Problem(detail: result.Error, statusCode: StatusCodes.Status403Forbidden),
             _ => throw new NotSupportedException($"Unexpected result status '{result.Status}'."),
         };
     }
