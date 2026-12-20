@@ -102,6 +102,15 @@
   color: var(--text);
 }
 
+.share-menu__owner {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: var(--t-cap);
+  font-weight: 600;
+}
+
 .share-menu__form {
   display: flex;
   gap: 6px;

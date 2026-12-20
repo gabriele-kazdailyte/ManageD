@@ -9,11 +9,12 @@ import ShareMenu from './ShareMenu'
 vi.mock('../api/workspaces', () => ({ listMembers: vi.fn(), addMember: vi.fn() }))
 
 const identity = { userId: 'u1', username: 'alice', displayName: 'Alice' }
+const bobIdentity = { userId: 'u2', username: 'bob', displayName: 'Bob' }
 
 beforeEach(() => {
   vi.mocked(listMembers).mockResolvedValue([
-    { id: 'u1', displayName: 'Alice' },
-    { id: 'u2', displayName: 'Bob' },
+    { id: 'u1', displayName: 'Alice', isOwner: true },
+    { id: 'u2', displayName: 'Bob', isOwner: false },
   ])
 })
 
@@ -22,10 +23,10 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-async function setup() {
+async function setup(who = identity) {
   const user = userEvent.setup()
   render(
-    <UserContext.Provider value={{ identity, logout: async () => {} }}>
+    <UserContext.Provider value={{ identity: who, logout: async () => {} }}>
       <ShareMenu workspaceId="w1" />
     </UserContext.Provider>,
   )
@@ -42,7 +43,7 @@ describe('ShareMenu', () => {
   })
 
   it('adds a member by username and lists them', async () => {
-    vi.mocked(addMember).mockResolvedValue({ member: { id: 'u3', displayName: 'Carol' }, outcome: 'added' })
+    vi.mocked(addMember).mockResolvedValue({ member: { id: 'u3', displayName: 'Carol', isOwner: false }, outcome: 'added' })
     const { user, popup } = await setup()
 
     await user.type(within(popup).getByLabelText('Add a member by their username'), 'carol')
@@ -54,7 +55,7 @@ describe('ShareMenu', () => {
   })
 
   it('says so when the person is already a member', async () => {
-    vi.mocked(addMember).mockResolvedValue({ member: { id: 'u2', displayName: 'Bob' }, outcome: 'alreadyMember' })
+    vi.mocked(addMember).mockResolvedValue({ member: { id: 'u2', displayName: 'Bob', isOwner: false }, outcome: 'alreadyMember' })
     const { user, popup } = await setup()
 
     await user.type(within(popup).getByLabelText('Add a member by their username'), 'bob')
@@ -90,5 +91,39 @@ describe('ShareMenu', () => {
 
     expect(within(popup).getByRole('alert').textContent).toBe('Enter a username.')
     expect(addMember).not.toHaveBeenCalled()
+  })
+
+  describe('ownership', () => {
+    it('marks the owner in the list', async () => {
+      const { popup } = await setup(bobIdentity)
+
+      expect(within(popup).getAllByText('Owner')).toHaveLength(1)
+      expect(within(popup).getByText('Owner').closest('li')?.textContent).toContain('Alice')
+    })
+
+    it('lets the owner add members', async () => {
+      const { popup } = await setup()
+
+      expect(within(popup).getByLabelText('Add a member by their username')).toBeTruthy()
+      expect(within(popup).queryByText('Only the owner can add members.')).toBeNull()
+    })
+
+    it('tells other members only the owner can add people, without the form', async () => {
+      const { popup } = await setup(bobIdentity)
+
+      expect(within(popup).getByText('Only the owner can add members.')).toBeTruthy()
+      expect(within(popup).queryByLabelText('Add a member by their username')).toBeNull()
+    })
+
+    it('lets any member add people to a workspace from before owners existed', async () => {
+      vi.mocked(listMembers).mockResolvedValue([
+        { id: 'u1', displayName: 'Alice', isOwner: false },
+        { id: 'u2', displayName: 'Bob', isOwner: false },
+      ])
+      const { popup } = await setup(bobIdentity)
+
+      expect(within(popup).getByLabelText('Add a member by their username')).toBeTruthy()
+      expect(within(popup).queryByText('Owner')).toBeNull()
+    })
   })
 })

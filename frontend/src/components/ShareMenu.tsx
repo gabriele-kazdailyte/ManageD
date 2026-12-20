@@ -4,6 +4,7 @@ import { IconUserPlus } from '@tabler/icons-react'
 import { addMember, listMembers, type Member } from '../api/workspaces'
 import { useUser } from '../context/UserContext'
 import { noPasswordManager } from '../utils/noPasswordManager'
+import { canManageWorkspace } from '../workspaceAccess'
 import PersonAvatar from './PersonAvatar'
 
 type ShareMenuProps = {
@@ -30,6 +31,10 @@ function ShareMenu({ workspaceId }: ShareMenuProps) {
   const [username, setUsername] = useState('')
   const [isAdding, setIsAdding] = useState(false)
   const [message, setMessage] = useState<Message | null>(null)
+
+  // The members list says who the owner is. No owner means a workspace from before owners, which anyone can manage.
+  const owner = members.find((member) => member.isOwner)
+  const canAddMembers = canManageWorkspace(owner?.id ?? null, identity.userId)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -112,30 +117,36 @@ function ShareMenu({ workspaceId }: ShareMenuProps) {
                 <li key={member.id}>
                   <PersonAvatar name={member.displayName} size={24} />
                   <span className="share-menu__name" title={member.displayName}>{member.displayName}</span>
+                  {member.isOwner ? <span className="share-menu__owner">Owner</span> : null}
                   {member.id === identity.userId ? <span className="share-menu__you">(you)</span> : null}
                 </li>
               ))}
             </ul>
           )}
 
-          <form className="share-menu__form" onSubmit={handleAddMember}>
-            <TextInput
-              data-autofocus
-              size="xs"
-              placeholder="Add by username"
-              aria-label="Add a member by their username"
-              value={username}
-              onChange={(event) => setUsername(event.currentTarget.value)}
-              maxLength={32}
-              spellCheck={false}
-              {...noPasswordManager}
-              disabled={isAdding}
-              style={{ flex: 1 }}
-            />
-            <Button type="submit" size="xs" disabled={isAdding}>
-              {isAdding ? 'Adding…' : 'Add'}
-            </Button>
-          </form>
+          {/* Only the owner can add members (the server refuses anyone else with a 403), so others get a note instead. */}
+          {isLoading || loadError ? null : !canAddMembers ? (
+            <Text size="sm" c="dimmed" className="share-menu__note">Only the owner can add members.</Text>
+          ) : (
+            <form className="share-menu__form" onSubmit={handleAddMember}>
+              <TextInput
+                data-autofocus
+                size="xs"
+                placeholder="Add by username"
+                aria-label="Add a member by their username"
+                value={username}
+                onChange={(event) => setUsername(event.currentTarget.value)}
+                maxLength={32}
+                spellCheck={false}
+                {...noPasswordManager}
+                disabled={isAdding}
+                style={{ flex: 1 }}
+              />
+              <Button type="submit" size="xs" disabled={isAdding}>
+                {isAdding ? 'Adding…' : 'Add'}
+              </Button>
+            </form>
+          )}
 
           {message ? (
             <Text
