@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Loader } from '@mantine/core'
 import './DelayedLoading.css'
 
 // A fast answer comes back before this, so the text never flashes; a slow one doesn't leave the page blank.
@@ -18,9 +19,11 @@ function DelayedLoading() {
   }
 
   return (
-    <p className="delayed-loading" role="status">
-      Loading…
-    </p>
+    <div className="delayed-loading">
+      <span className="delayed-loading__brand">ManageD</span>
+      <Loader size={22} color="dark" aria-hidden="true" />
+      <p role="status">Loading…</p>
+    </div>
   )
 }
 

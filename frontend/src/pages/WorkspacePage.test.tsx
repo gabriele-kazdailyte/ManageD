@@ -1,12 +1,14 @@
 import { HubConnectionState } from '@microsoft/signalr'
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadPresets, type AssetSnapshot } from '../api/assets'
 import { createWorkspaceConnection, type Viewer } from '../api/hub'
 import { setSessionEndedHandler } from '../api/session'
 import { UserContext } from '../context/UserContext'
+import { ViewContext, type WorkspaceView } from '../context/ViewContext'
 import WorkspacePage from './WorkspacePage'
 
 vi.mock('../api/hub', async (importActual) => ({
@@ -84,12 +86,35 @@ afterEach(() => {
   localStorage.clear()
 })
 
+// Stands in for the sidebar, which owns the Board / Calendar switch.
+function ViewSwitch({ children }: { children: ReactNode }) {
+  const [view, setView] = useState<WorkspaceView>('board')
+
+  return (
+    <ViewContext.Provider value={{ view, setView }}>
+      {(['board', 'calendar'] as const).map((value) => (
+        <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>
+          {value === 'board' ? 'Board' : 'Calendar'}
+        </button>
+      ))}
+      {children}
+    </ViewContext.Provider>
+  )
+}
+
 function renderPage() {
   return render(
     <UserContext.Provider value={{ identity: { ...alice, username: 'alice' }, logout: async () => {} }}>
       <MemoryRouter initialEntries={['/workspaces/w1']}>
         <Routes>
-          <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
+          <Route
+            path="/workspaces/:workspaceId"
+            element={
+              <ViewSwitch>
+                <WorkspacePage />
+              </ViewSwitch>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </UserContext.Provider>,

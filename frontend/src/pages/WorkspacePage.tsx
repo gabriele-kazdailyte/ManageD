@@ -9,8 +9,8 @@ import MembersPanel from '../components/MembersPanel'
 import OnlineViewers from '../components/OnlineViewers'
 import { useWorkspace } from '../context/WorkspaceContext'
 import { WorkspaceProvider } from '../context/WorkspaceProvider'
+import { useView } from '../context/ViewContext'
 import '../components/DeleteConfirmation.css'
-import './WorkspacePage.css'
 
 type WorkspaceBoardProps = {
   workspaceId: string
@@ -41,7 +41,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const deleteTriggerRef = useRef<HTMLElement | null>(null)
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
-  const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
+  const { view: activeView } = useView()
 
   const assetToDelete = deleteTargetId ? assets.find((asset) => asset.id === deleteTargetId) ?? null : null
 
@@ -214,24 +214,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
     <>
       <MembersPanel workspaceId={workspaceId} />
       <OnlineViewers viewers={viewers} />
-      <nav className="workspace-view-switch" aria-label="Workspace view">
-        <button
-          type="button"
-          className={activeView === 'board' ? 'workspace-view-switch__active' : ''}
-          aria-pressed={activeView === 'board'}
-          onClick={() => setActiveView('board')}
-        >
-          Board
-        </button>
-        <button
-          type="button"
-          className={activeView === 'calendar' ? 'workspace-view-switch__active' : ''}
-          aria-pressed={activeView === 'calendar'}
-          onClick={() => setActiveView('calendar')}
-        >
-          Calendar
-        </button>
-      </nav>
       <Toolbar
         presets={presets}
         selectedPreset={selectedPreset}

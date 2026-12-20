@@ -1,17 +1,21 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
+import { ViewContext, type WorkspaceView } from '../context/ViewContext'
 import Sidebar from './Sidebar'
+import './Layout.css'
 
 function Layout() {
-  const [collapsed, setCollapsed] = useState(false)
+  const [view, setView] = useState<WorkspaceView>('board')
 
   return (
-    <div id="app">
-      <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
-      <main className="main-content">
-        <Outlet context={{ setCollapsed }} />
-      </main>
-    </div>
+    <ViewContext.Provider value={{ view, setView }}>
+      <div id="app">
+        <Sidebar />
+        <main className="main-content">
+          <Outlet />
+        </main>
+      </div>
+    </ViewContext.Provider>
   )
 }
 

@@ -9,7 +9,6 @@ import LoginPage from './pages/LoginPage'
 import ServerUnreachablePage from './pages/ServerUnreachablePage'
 import WorkspacesPage from './pages/WorkspacesPage'
 import { WorkspaceListProvider } from './context/WorkspaceListContext'
-import './App.css'
 
 // The workspace page pulls in React Flow, the largest dependency. Loading it on demand keeps the login page and
 // the workspace list light.

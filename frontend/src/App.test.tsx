@@ -1,8 +1,9 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import { render } from './test/render'
 
 const alice = { id: 'user-1', username: 'alice', displayName: 'Alice Doe' }
 
@@ -173,8 +174,10 @@ describe('a session that ends while the app is open', () => {
     serve({ ...loggedIn, 'POST /api/workspaces': () => json(201, { id: 'ws-1', name: 'Roadmap' }) })
     const user = renderApp()
 
-    await user.type(await screen.findByLabelText('Create a workspace'), 'Roadmap')
-    await user.click(screen.getByRole('button', { name: 'Create' }))
+    // A workspace is created from the New workspace card on Home.
+    await user.click(await screen.findByRole('button', { name: 'New workspace' }))
+    await user.type(await screen.findByLabelText('Workspace name'), 'Roadmap')
+    await user.click(screen.getByRole('button', { name: 'Create workspace' }))
 
     await vi.waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/workspaces', expect.objectContaining({ method: 'POST' })),

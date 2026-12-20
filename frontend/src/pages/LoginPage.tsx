@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { Button, PasswordInput, TextInput } from '@mantine/core'
 import { login, register } from '../api/users'
+import AuthShell from '../components/AuthShell'
 import { toIdentity, type UserIdentity } from '../context/UserContext'
-import './LoginPage.css'
 
 type Mode = 'login' | 'register'
 
@@ -15,10 +16,12 @@ type LoginPageProps = {
 // up straight away; the server still checks everything, so these are only for convenience.
 const USERNAME_MIN = 3
 const USERNAME_MAX = 32
-const USERNAME_PATTERN = '[A-Za-z0-9_]+'
+const USERNAME_PATTERN = /^[A-Za-z0-9_]+$/
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
 const DISPLAY_NAME_MAX = 32
+
+type FieldErrors = Partial<Record<'username' | 'displayName' | 'password' | 'confirmPassword', string>>
 
 function LoginPage({ onLoggedIn, notice }: LoginPageProps) {
   const [mode, setMode] = useState<Mode>('login')
@@ -27,6 +30,7 @@ function LoginPage({ onLoggedIn, notice }: LoginPageProps) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [error, setError] = useState<string | null>(null)
 
   const isRegister = mode === 'register'
@@ -36,24 +40,49 @@ function LoginPage({ onLoggedIn, notice }: LoginPageProps) {
     setMode(nextMode)
     setPassword('')
     setConfirmPassword('')
+    setFieldErrors({})
     setError(null)
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
+  const validate = () => {
+    const next: FieldErrors = {}
+    const name = username.trim()
 
-    if (isRegister && password !== confirmPassword) {
-      setError('The passwords do not match.')
-      return
+    if (!name) {
+      next.username = 'Enter your username.'
+    } else if (isRegister && (name.length < USERNAME_MIN || name.length > USERNAME_MAX || !USERNAME_PATTERN.test(name))) {
+      next.username = 'Use 3 to 32 letters, digits or underscores.'
     }
 
     if (isRegister && !displayName.trim()) {
-      setError('Enter a display name.')
+      next.displayName = 'Enter a display name.'
+    }
+
+    if (!password) {
+      next.password = 'Enter your password.'
+    } else if (isRegister && password.length < PASSWORD_MIN) {
+      next.password = 'Use at least 8 characters.'
+    }
+
+    if (isRegister && password && confirmPassword !== password) {
+      next.confirmPassword = 'The passwords do not match.'
+    }
+
+    return next
+  }
+
+  const handleSubmit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const errors = validate()
+    setFieldErrors(errors)
+    setError(null)
+
+    if (Object.keys(errors).length > 0) {
       return
     }
 
     setIsSubmitting(true)
-    setError(null)
 
     try {
       const user = isRegister
@@ -78,89 +107,81 @@ function LoginPage({ onLoggedIn, notice }: LoginPageProps) {
   }
 
   return (
-    <div className="login-page">
-      <form className="login-form" onSubmit={handleSubmit}>
+    <AuthShell>
+      <form className="auth-card" onSubmit={handleSubmit} noValidate>
+        <span className="auth-card__brand">ManageD</span>
         <h1>{isRegister ? 'Create an account' : 'Log in to ManageD'}</h1>
-        {notice ? <p className="login-form__notice" role="status">{notice}</p> : null}
+        <p className="auth-card__lead">
+          {isRegister
+            ? 'Pick a username and start a shared board in a minute.'
+            : 'Pick up where your team left off.'}
+        </p>
+        {notice ? <p className="auth-card__notice" role="status">{notice}</p> : null}
 
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
+        <TextInput
+          label="Username"
+          description={isRegister ? '3–32 letters, digits or underscores. You log in with this.' : undefined}
           value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          onChange={(event) => setUsername(event.currentTarget.value)}
+          error={fieldErrors.username}
           autoComplete="username"
           autoFocus
-          required
           maxLength={USERNAME_MAX}
-          minLength={isRegister ? USERNAME_MIN : undefined}
-          pattern={isRegister ? USERNAME_PATTERN : undefined}
-          title={isRegister ? 'Letters, digits and underscores only' : undefined}
+          size="md"
         />
-        {isRegister ? (
-          <p className="login-form__hint">3–32 letters, digits or underscores. You log in with this.</p>
-        ) : null}
 
         {isRegister ? (
-          <>
-            <label htmlFor="displayName">Display name</label>
-            <input
-              id="displayName"
-              type="text"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              autoComplete="name"
-              required
-              maxLength={DISPLAY_NAME_MAX}
-            />
-            <p className="login-form__hint">What others see. Spaces and accents are fine.</p>
-          </>
+          <TextInput
+            label="Display name"
+            description="What others see. Spaces and accents are fine."
+            value={displayName}
+            onChange={(event) => setDisplayName(event.currentTarget.value)}
+            error={fieldErrors.displayName}
+            autoComplete="name"
+            maxLength={DISPLAY_NAME_MAX}
+            size="md"
+          />
         ) : null}
 
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
+        <PasswordInput
+          label="Password"
+          description={isRegister ? 'At least 8 characters.' : undefined}
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => setPassword(event.currentTarget.value)}
+          error={fieldErrors.password}
           autoComplete={isRegister ? 'new-password' : 'current-password'}
-          required
           maxLength={PASSWORD_MAX}
-          minLength={isRegister ? PASSWORD_MIN : undefined}
+          size="md"
         />
-        {isRegister ? <p className="login-form__hint">At least 8 characters.</p> : null}
 
         {isRegister ? (
-          <>
-            <label htmlFor="confirmPassword">Confirm password</label>
-            <input
-              id="confirmPassword"
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              autoComplete="new-password"
-              required
-              maxLength={PASSWORD_MAX}
-            />
-          </>
+          <PasswordInput
+            label="Confirm password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.currentTarget.value)}
+            error={fieldErrors.confirmPassword}
+            autoComplete="new-password"
+            maxLength={PASSWORD_MAX}
+            size="md"
+          />
         ) : null}
 
-        {error ? <p className="login-form__error" role="alert">{error}</p> : null}
+        {error ? <p className="auth-card__error" role="alert">{error}</p> : null}
 
-        <button type="submit" className="login-form__submit" disabled={isSubmitting}>
+        <Button type="submit" size="md" fullWidth mt="xs" disabled={isSubmitting}>
           {isSubmitting
             ? isRegister ? 'Creating account…' : 'Logging in…'
             : isRegister ? 'Create account' : 'Log in'}
-        </button>
+        </Button>
 
-        <p className="login-form__switch">
+        <p className="auth-card__switch">
           {isRegister ? 'Already have an account?' : 'No account yet?'}{' '}
           <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')} disabled={isSubmitting}>
             {isRegister ? 'Log in' : 'Create one'}
           </button>
         </p>
       </form>
-    </div>
+    </AuthShell>
   )
 }
 
