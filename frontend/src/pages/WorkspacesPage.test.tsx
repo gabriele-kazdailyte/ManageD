@@ -98,6 +98,18 @@ describe('WorkspacesPage (Home)', () => {
     expect(await screen.findByText('Opened a workspace')).toBeTruthy()
   })
 
+  it('keeps password managers away from the workspace name field', async () => {
+    const user = setup()
+
+    await user.click(await screen.findByRole('button', { name: 'New workspace' }))
+    const field = await screen.findByLabelText('Workspace name')
+
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(field.getAttribute('data-bwignore')).toBe('true')
+    expect(field.getAttribute('data-1p-ignore')).toBe('true')
+    expect(field.getAttribute('data-lpignore')).toBe('true')
+  })
+
   it('asks for a name before creating a workspace', async () => {
     const user = setup()
 

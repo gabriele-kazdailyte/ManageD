@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Popover, TextInput } from '@mantine/core'
 import { apiFetch } from '../api/session'
 import { useWorkspaceList } from '../context/WorkspaceListContext'
+import { noPasswordManager } from '../utils/noPasswordManager'
 
 type NewWorkspaceProps = {
   // The element that opens the form, so each place can show its own trigger.
@@ -70,6 +71,7 @@ function NewWorkspace({ children }: NewWorkspaceProps) {
             maxLength={100}
             disabled={isCreating}
             error={error}
+            {...noPasswordManager}
           />
           <Button type="submit" fullWidth mt="sm" loading={isCreating}>
             Create workspace
