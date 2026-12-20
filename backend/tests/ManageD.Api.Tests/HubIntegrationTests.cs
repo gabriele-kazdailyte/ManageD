@@ -230,6 +230,98 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     }
 
     [Fact]
+    public async Task Deleting_an_unknown_asset_is_rejected()
+    {
+        await using var alice = _factory.CreateHubConnection();
+        await alice.StartAsync();
+
+        var error = await Assert.ThrowsAsync<HubException>(() => alice.InvokeAsync("DeleteAsset", Guid.NewGuid()));
+
+        Assert.Contains("was not found", error.Message);
+    }
+
+    [Theory]
+    [InlineData("   ", TemplateType.Todo, null, "Title can't be empty.")]
+    [InlineData("Groceries", TemplateType.Todo, "No such preset", "Unknown preset 'No such preset'.")]
+    [InlineData("Memo", TemplateType.Note, "Daily standup", "can't be filled from a to-do preset")]
+    public async Task Creating_an_invalid_asset_is_rejected_with_the_reason(
+        string title,
+        TemplateType templateType,
+        string? presetName,
+        string reason)
+    {
+        var (aliceId, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection();
+        await alice.StartAsync();
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+
+        var error = await Assert.ThrowsAsync<HubException>(() =>
+            alice.InvokeAsync("CreateAsset", workspaceId, title, templateType, presetName));
+
+        Assert.Contains(reason, error.Message);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        Assert.Empty(state.Assets);
+    }
+
+    [Fact]
+    public async Task An_asset_title_can_be_200_characters_but_not_longer()
+    {
+        var (aliceId, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection();
+        await alice.StartAsync();
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var longest = new string('a', 200);
+
+        await alice.InvokeAsync("CreateAsset", workspaceId, longest, TemplateType.Todo, (string?)null);
+        var error = await Assert.ThrowsAsync<HubException>(() =>
+            alice.InvokeAsync("CreateAsset", workspaceId, longest + "a", TemplateType.Todo, (string?)null));
+
+        Assert.Contains("longer than 200", error.Message);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        Assert.Equal(longest, Assert.Single(state.Assets).Title);
+    }
+
+    [Fact]
+    public async Task Others_see_a_user_leave_only_when_their_last_tab_leaves()
+    {
+        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection();
+        await using var firstTab = _factory.CreateHubConnection();
+        await using var secondTab = _factory.CreateHubConnection();
+        await alice.StartAsync();
+        await firstTab.StartAsync();
+        await secondTab.StartAsync();
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await firstTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        await secondTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        var bobLeft = NextEvent<UserLeftNotice>(alice, "UserLeft");
+
+        await firstTab.InvokeAsync("LeaveWorkspace", workspaceId);
+        var nextEvent = NextEvent<AssetCreatedEvent>(alice, "AssetCreated");
+        await secondTab.InvokeAsync("CreateAsset", workspaceId, "Still here", TemplateType.Todo, (string?)null);
+        await nextEvent;
+        Assert.False(bobLeft.IsCompleted);
+
+        await secondTab.InvokeAsync("LeaveWorkspace", workspaceId);
+        Assert.Equal(bobId, (await bobLeft).UserId);
+    }
+
+    [Fact]
+    public async Task After_leaving_a_workspace_its_assets_cannot_be_changed()
+    {
+        var (aliceId, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection();
+        await alice.StartAsync();
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+
+        await alice.InvokeAsync("LeaveWorkspace", workspaceId);
+
+        var error = await Assert.ThrowsAsync<HubException>(() =>
+            alice.InvokeAsync("CreateAsset", workspaceId, "Too late", TemplateType.Todo, (string?)null));
+        Assert.Contains("not joined", error.Message);
+    }
+
+    [Fact]
     public async Task Presets_endpoint_lists_presets_and_the_removed_asset_endpoints_are_gone()
     {
         var client = _factory.CreateClient();
