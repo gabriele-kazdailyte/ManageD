@@ -1,6 +1,8 @@
 @ManageD_Api_HostAddress = http://localhost:5093
+# Every request below "Log out" needs the session cookie: run "Register user" or "Log in" first, in a client that keeps
+# cookies between requests (VS Code's REST Client does by default). Without it they answer 401.
 @userId = 00000000-0000-0000-0000-000000000000
-# A second user (create one with "Register user"), to add to the workspace that @userId created.
+# A second user (create one with "Register user"), to add to a workspace you are a member of.
 @memberUsername = bob
 @workspaceId = 00000000-0000-0000-0000-000000000000
 @assetId = 00000000-0000-0000-0000-000000000000
@@ -34,31 +36,29 @@ Content-Type: application/json
 }
 
 ### Who am I (200 after logging in or registering; 401 without the session cookie)
-# Needs a client that keeps cookies between requests, like VS Code's REST Client does by default.
 GET {{ManageD_Api_HostAddress}}/api/users/me
 
 ### Log out (204, also when not logged in)
 POST {{ManageD_Api_HostAddress}}/api/users/logout
 
-### Get user
+### Get user (any logged-in user can look anyone up)
 GET {{ManageD_Api_HostAddress}}/api/users/{{userId}}
 
-### Create workspace
+### Create workspace (the logged-in user becomes its first member)
 POST {{ManageD_Api_HostAddress}}/api/workspaces
 Content-Type: application/json
 
 {
-  "name": "My workspace",
-  "creatorUserId": "{{userId}}"
+  "name": "My workspace"
 }
 
-### List a user's workspaces
-GET {{ManageD_Api_HostAddress}}/api/workspaces?userId={{userId}}
+### List my workspaces
+GET {{ManageD_Api_HostAddress}}/api/workspaces
 
-### List workspace members
+### List workspace members (404 unless you are a member)
 GET {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}/members
 
-### Add member to workspace by username (201 when added, 200 when already a member; capitals don't matter)
+### Add member to workspace by username (201 when added, 200 when already a member; capitals don't matter; members only)
 POST {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}/members
 Content-Type: application/json
 
@@ -82,5 +82,5 @@ Content-Type: application/json
   "username": "{{memberUsername}}"
 }
 
-### Delete workspace
+### Delete workspace (any member can; 404 for non-members)
 DELETE {{ManageD_Api_HostAddress}}/api/workspaces/{{workspaceId}}

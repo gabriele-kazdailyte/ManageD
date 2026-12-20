@@ -14,37 +14,25 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
         _factory = factory;
     }
 
-    // Usernames must be unique, and the tests share one database, so each test makes its own.
-    private async Task<UserSummary> RegisterAsync(string prefix, string displayName)
+    private static Task<HttpResponseMessage> AddMemberAsync(TestUser addedBy, Guid workspaceId, string username)
     {
-        var username = $"{prefix}_{Guid.NewGuid():N}"[..20];
-        var response = await _factory.CreateClient().PostAsJsonAsync(
-            "/api/users",
-            new { username, password = ManageDFactory.TestPassword, displayName });
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<UserSummary>())!;
-    }
-
-    private Task<HttpResponseMessage> AddMemberAsync(Guid workspaceId, string username)
-    {
-        return _factory.CreateClient().PostAsJsonAsync($"/api/workspaces/{workspaceId}/members", new { username });
+        return addedBy.Client.PostAsJsonAsync($"/api/workspaces/{workspaceId}/members", new { username });
     }
 
     [Fact]
     public async Task Add_member_by_username_returns_201_and_the_member()
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var bob = await RegisterAsync("Bob", "Bob");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var bob = await _factory.CreateUserAsync("Bob");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
 
-        var response = await AddMemberAsync(workspaceId, bob.Username);
+        var response = await AddMemberAsync(alice, workspaceId, bob.Username);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var member = await response.Content.ReadFromJsonAsync<MemberSummary>();
         Assert.Equal(new MemberSummary(bob.Id, "Bob"), member);
 
-        var members = await _factory.CreateClient()
+        var members = await alice.Client
             .GetFromJsonAsync<List<MemberSummary>>($"/api/workspaces/{workspaceId}/members");
         Assert.Contains(members!, m => m.Id == bob.Id);
     }
@@ -52,11 +40,11 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Add_member_ignores_case_and_surrounding_spaces()
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var bob = await RegisterAsync("Bob", "Bob");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var bob = await _factory.CreateUserAsync("Bob");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
 
-        var response = await AddMemberAsync(workspaceId, $"  {bob.Username.ToUpperInvariant()}  ");
+        var response = await AddMemberAsync(alice, workspaceId, $"  {bob.Username.ToUpperInvariant()}  ");
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var member = await response.Content.ReadFromJsonAsync<MemberSummary>();
@@ -66,12 +54,12 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Adding_an_existing_member_again_returns_200()
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var bob = await RegisterAsync("Bob", "Bob");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
-        await AddMemberAsync(workspaceId, bob.Username);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var bob = await _factory.CreateUserAsync("Bob");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
+        await AddMemberAsync(alice, workspaceId, bob.Username);
 
-        var response = await AddMemberAsync(workspaceId, bob.Username);
+        var response = await AddMemberAsync(alice, workspaceId, bob.Username);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var member = await response.Content.ReadFromJsonAsync<MemberSummary>();
@@ -81,10 +69,10 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Add_member_with_an_unknown_username_returns_404_with_a_reason()
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
 
-        var response = await AddMemberAsync(workspaceId, "nobody_by_this_name");
+        var response = await AddMemberAsync(alice, workspaceId, "nobody_by_this_name");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
@@ -94,13 +82,29 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Add_member_to_an_unknown_workspace_returns_404_with_a_reason()
     {
-        var bob = await RegisterAsync("Bob", "Bob");
+        var bob = await _factory.CreateUserAsync("Bob");
 
-        var response = await AddMemberAsync(Guid.NewGuid(), bob.Username);
+        var response = await AddMemberAsync(bob, Guid.NewGuid(), bob.Username);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
         Assert.Equal("Workspace not found.", problem!.Detail);
+    }
+
+    [Fact]
+    public async Task A_non_member_cannot_add_anyone_and_gets_the_same_404_as_a_missing_workspace()
+    {
+        var alice = await _factory.CreateUserAsync("Alice");
+        var mallory = await _factory.CreateUserAsync("Mallory");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
+
+        var response = await AddMemberAsync(mallory, workspaceId, mallory.Username);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Workspace not found.", problem!.Detail);
+        var members = await alice.Client.GetFromJsonAsync<List<MemberSummary>>($"/api/workspaces/{workspaceId}/members");
+        Assert.DoesNotContain(members!, member => member.Id == mallory.Id);
     }
 
     [Theory]
@@ -108,10 +112,10 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [InlineData("   ")]
     public async Task Add_member_without_a_username_returns_400(string username)
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
 
-        var response = await AddMemberAsync(workspaceId, username);
+        var response = await AddMemberAsync(alice, workspaceId, username);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -119,10 +123,10 @@ public class WorkspaceMembersApiTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Add_member_with_a_too_long_username_returns_400()
     {
-        var alice = await RegisterAsync("Alice", "Alice");
-        var workspaceId = await _factory.CreateWorkspaceAsync(alice.Id);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
 
-        var response = await AddMemberAsync(workspaceId, new string('a', 33));
+        var response = await AddMemberAsync(alice, workspaceId, new string('a', 33));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }

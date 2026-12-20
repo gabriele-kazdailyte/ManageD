@@ -40,9 +40,11 @@ public class WorkspaceHub : Hub
         await base.OnConnectedAsync();
     }
 
-    public async Task<WorkspaceState> JoinWorkspace(Guid workspaceId, Guid userId)
+    // Joins as the logged-in user: the client doesn't say who it is, so it can't join as someone else.
+    public async Task<WorkspaceState> JoinWorkspace(Guid workspaceId)
     {
         var cancellationToken = Context.ConnectionAborted;
+        var userId = CurrentUserId;
 
         if (!await _workspaceService.IsMemberAsync(workspaceId, userId, cancellationToken))
         {
@@ -186,6 +188,13 @@ public class WorkspaceHub : Hub
             throw new HubException("You have not joined this workspace.");
         }
     }
+
+    // The login policy only lets connections with a session in, and SignalR fills UserIdentifier from the session's
+    // NameIdentifier claim. The cookie is checked once, when the connection opens.
+    private Guid CurrentUserId =>
+        Guid.TryParse(Context.UserIdentifier, out var userId)
+            ? userId
+            : throw new HubException("You are not logged in.");
 
     private static string GroupName(Guid workspaceId)
     {

@@ -23,33 +23,33 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         return received.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private async Task<(Guid AliceId, Guid BobId, Guid WorkspaceId)> ArrangeAsync()
+    private async Task<(TestUser Alice, TestUser Bob, Guid WorkspaceId)> ArrangeAsync()
     {
-        var aliceId = await _factory.CreateUserAsync("Alice");
-        var bobId = await _factory.CreateUserAsync("Bob");
-        var workspaceId = await _factory.CreateWorkspaceAsync(aliceId);
-        await _factory.AddMemberAsync(workspaceId, bobId);
+        var alice = await _factory.CreateUserAsync("Alice");
+        var bob = await _factory.CreateUserAsync("Bob");
+        var workspaceId = await _factory.CreateWorkspaceAsync(alice);
+        await _factory.AddMemberAsync(workspaceId, alice, bob);
 
-        return (aliceId, bobId, workspaceId);
+        return (alice, bob, workspaceId);
     }
 
     [Fact]
     public async Task Join_create_update_delete_and_leave_are_seen_by_the_other_viewer()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
-        await using var bob = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
+        await using var bob = _factory.CreateHubConnection(bobUser);
         await alice.StartAsync();
         await bob.StartAsync();
 
-        var aliceState = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var aliceState = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Empty(aliceState.Assets);
         Assert.Single(aliceState.Viewers);
 
         var bobJoined = NextEvent<ViewerSummary>(alice, "UserJoined");
-        var bobState = await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        var bobState = await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Equal(2, bobState.Viewers.Count);
-        Assert.Equal(bobId, (await bobJoined).UserId);
+        Assert.Equal(bobUser.Id, (await bobJoined).UserId);
 
         var created = NextEvent<AssetCreatedEvent>(bob, "AssetCreated");
         await alice.InvokeAsync("CreateAsset", workspaceId, "Groceries", TemplateType.Todo, "Daily standup");
@@ -70,19 +70,19 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
 
         var bobLeft = NextEvent<UserLeftNotice>(alice, "UserLeft");
         await bob.StopAsync();
-        Assert.Equal(bobId, (await bobLeft).UserId);
+        Assert.Equal(bobUser.Id, (await bobLeft).UserId);
     }
 
     [Fact]
     public async Task CreateAssetAt_stores_the_given_position_and_CreateAsset_means_the_origin()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
-        await using var bob = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
+        await using var bob = _factory.CreateHubConnection(bobUser);
         await alice.StartAsync();
         await bob.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
-        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
+        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var placed = NextEvent<AssetCreatedEvent>(bob, "AssetCreated");
         await alice.InvokeAsync("CreateAssetAt", workspaceId, "Placed", TemplateType.Todo, (string?)null, -120.5f, 300f);
@@ -100,23 +100,23 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         Assert.Equal(0f, plainAsset.Y);
 
         var carol = await _factory.CreateUserAsync("Carol");
-        await _factory.AddMemberAsync(workspaceId, carol);
-        await using var late = _factory.CreateHubConnection();
+        await _factory.AddMemberAsync(workspaceId, aliceUser, carol);
+        await using var late = _factory.CreateHubConnection(carol);
         await late.StartAsync();
-        var state = await late.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, carol);
+        var state = await late.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Equal(-120.5f, state.Assets.Single(a => a.Title == "Placed").X);
     }
 
     [Fact]
     public async Task Size_and_z_order_are_persisted_and_broadcast()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
-        await using var bob = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
+        await using var bob = _factory.CreateHubConnection(bobUser);
         await alice.StartAsync();
         await bob.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
-        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
+        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var created = NextEvent<AssetCreatedEvent>(bob, "AssetCreated");
         await alice.InvokeAsync("CreateAsset", workspaceId, "Card", TemplateType.Todo, (string?)null);
@@ -132,7 +132,7 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         await Assert.ThrowsAsync<HubException>(() =>
             alice.InvokeAsync("UpdateAsset", asset.Id, new AssetDelta(null, null, null, SizeX: 50f)));
 
-        var joined = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var joined = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         var saved = Assert.Single(joined.Assets);
         Assert.Equal(400f, saved.SizeX);
         Assert.Equal(300f, saved.SizeY);
@@ -142,15 +142,15 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task A_new_viewer_joining_later_gets_the_existing_assets()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         await alice.InvokeAsync("CreateAsset", workspaceId, "Saved", TemplateType.Todo, (string?)null);
 
-        await using var bob = _factory.CreateHubConnection();
+        await using var bob = _factory.CreateHubConnection(bobUser);
         await bob.StartAsync();
-        var state = await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        var state = await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         Assert.Equal("Saved", Assert.Single(state.Assets).Title);
     }
@@ -158,13 +158,13 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Sticky_note_markdown_is_persisted_and_shared_through_hub_events()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
-        await using var bob = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
+        await using var bob = _factory.CreateHubConnection(bobUser);
         await alice.StartAsync();
         await bob.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
-        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
+        await bob.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var created = NextEvent<AssetCreatedEvent>(bob, "AssetCreated");
         await alice.InvokeAsync("CreateAsset", workspaceId, "Sticky Note", TemplateType.Note, (string?)null);
@@ -181,11 +181,11 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
             new AssetDelta(null, null, null, NoteContent: markdown));
         Assert.Equal(markdown, (await updated).Delta.NoteContent);
 
-        var charlieId = await _factory.CreateUserAsync("Charlie");
-        await _factory.AddMemberAsync(workspaceId, charlieId);
-        await using var charlie = _factory.CreateHubConnection();
+        var charlieUser = await _factory.CreateUserAsync("Charlie");
+        await _factory.AddMemberAsync(workspaceId, aliceUser, charlieUser);
+        await using var charlie = _factory.CreateHubConnection(charlieUser);
         await charlie.StartAsync();
-        var state = await charlie.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, charlieId);
+        var state = await charlie.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         Assert.Equal(markdown, Assert.Single(state.Assets).NoteContent);
     }
@@ -194,12 +194,39 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     public async Task A_user_who_is_not_a_member_cannot_join()
     {
         var (_, _, workspaceId) = await ArrangeAsync();
-        var strangerId = await _factory.CreateUserAsync("Stranger");
-        await using var stranger = _factory.CreateHubConnection();
+        var strangerUser = await _factory.CreateUserAsync("Stranger");
+        await using var stranger = _factory.CreateHubConnection(strangerUser);
         await stranger.StartAsync();
 
         var error = await Assert.ThrowsAsync<HubException>(() =>
-            stranger.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, strangerId));
+            stranger.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId));
+
+        Assert.Contains("not a member", error.Message);
+    }
+
+    [Fact]
+    public async Task A_connection_without_a_session_is_refused()
+    {
+        await using var anonymous = _factory.CreateHubConnection();
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => anonymous.StartAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task Naming_another_user_when_joining_does_not_work()
+    {
+        var (aliceUser, _, workspaceId) = await ArrangeAsync();
+        var strangerUser = await _factory.CreateUserAsync("Stranger");
+        await using var stranger = _factory.CreateHubConnection(strangerUser);
+        await stranger.StartAsync();
+
+        // Before sessions, JoinWorkspace took the user's ID, so this joined as Alice. Now there is nothing to pass.
+        await Assert.ThrowsAsync<HubException>(() =>
+            stranger.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceUser.Id));
+        var error = await Assert.ThrowsAsync<HubException>(() =>
+            stranger.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId));
 
         Assert.Contains("not a member", error.Message);
     }
@@ -207,8 +234,8 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Creating_an_asset_without_joining_is_rejected()
     {
-        var (_, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        var (aliceUser, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
 
         var error = await Assert.ThrowsAsync<HubException>(() =>
@@ -220,7 +247,8 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Updating_an_unknown_asset_is_rejected()
     {
-        await using var alice = _factory.CreateHubConnection();
+        var aliceUser = await _factory.CreateUserAsync("Alice");
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
 
         var delta = new AssetDelta(null, null, null, "New title");
@@ -232,7 +260,8 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Deleting_an_unknown_asset_is_rejected()
     {
-        await using var alice = _factory.CreateHubConnection();
+        var aliceUser = await _factory.CreateUserAsync("Alice");
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
 
         var error = await Assert.ThrowsAsync<HubException>(() => alice.InvokeAsync("DeleteAsset", Guid.NewGuid()));
@@ -250,26 +279,26 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         string? presetName,
         string reason)
     {
-        var (aliceId, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        var (aliceUser, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         var error = await Assert.ThrowsAsync<HubException>(() =>
             alice.InvokeAsync("CreateAsset", workspaceId, title, templateType, presetName));
 
         Assert.Contains(reason, error.Message);
-        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Empty(state.Assets);
     }
 
     [Fact]
     public async Task An_asset_title_can_be_200_characters_but_not_longer()
     {
-        var (aliceId, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        var (aliceUser, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         var longest = new string('a', 200);
 
         await alice.InvokeAsync("CreateAsset", workspaceId, longest, TemplateType.Todo, (string?)null);
@@ -277,23 +306,23 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
             alice.InvokeAsync("CreateAsset", workspaceId, longest + "a", TemplateType.Todo, (string?)null));
 
         Assert.Contains("longer than 200", error.Message);
-        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        var state = await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         Assert.Equal(longest, Assert.Single(state.Assets).Title);
     }
 
     [Fact]
     public async Task Others_see_a_user_leave_only_when_their_last_tab_leaves()
     {
-        var (aliceId, bobId, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
-        await using var firstTab = _factory.CreateHubConnection();
-        await using var secondTab = _factory.CreateHubConnection();
+        var (aliceUser, bobUser, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
+        await using var firstTab = _factory.CreateHubConnection(bobUser);
+        await using var secondTab = _factory.CreateHubConnection(bobUser);
         await alice.StartAsync();
         await firstTab.StartAsync();
         await secondTab.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
-        await firstTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
-        await secondTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, bobId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
+        await firstTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
+        await secondTab.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
         var bobLeft = NextEvent<UserLeftNotice>(alice, "UserLeft");
 
         await firstTab.InvokeAsync("LeaveWorkspace", workspaceId);
@@ -303,16 +332,16 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
         Assert.False(bobLeft.IsCompleted);
 
         await secondTab.InvokeAsync("LeaveWorkspace", workspaceId);
-        Assert.Equal(bobId, (await bobLeft).UserId);
+        Assert.Equal(bobUser.Id, (await bobLeft).UserId);
     }
 
     [Fact]
     public async Task After_leaving_a_workspace_its_assets_cannot_be_changed()
     {
-        var (aliceId, _, workspaceId) = await ArrangeAsync();
-        await using var alice = _factory.CreateHubConnection();
+        var (aliceUser, _, workspaceId) = await ArrangeAsync();
+        await using var alice = _factory.CreateHubConnection(aliceUser);
         await alice.StartAsync();
-        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId, aliceId);
+        await alice.InvokeAsync<WorkspaceState>("JoinWorkspace", workspaceId);
 
         await alice.InvokeAsync("LeaveWorkspace", workspaceId);
 
@@ -324,7 +353,7 @@ public class HubIntegrationTests : IClassFixture<ManageDFactory>
     [Fact]
     public async Task Presets_endpoint_lists_presets_and_the_removed_asset_endpoints_are_gone()
     {
-        var client = _factory.CreateClient();
+        var client = (await _factory.CreateUserAsync("Alice")).Client;
 
         var presets = await client.GetAsync("/api/assets/presets");
         Assert.Equal(HttpStatusCode.OK, presets.StatusCode);

@@ -7,9 +7,12 @@ namespace ManageD.Api.Controllers;
 
 public abstract class ApiControllerBase : ControllerBase
 {
-    // The user the session cookie belongs to, or null when the request isn't logged in.
-    protected Guid? CurrentUserId =>
-        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null;
+    // The user the session cookie belongs to. Only endpoints marked [AllowAnonymous] run without a session, and
+    // they don't read it, so a missing one is a bug in the endpoint rather than a bad request.
+    protected Guid CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
+            ? userId
+            : throw new InvalidOperationException("This endpoint needs a logged-in user, but the request has none.");
 
     protected IActionResult ToActionResult<T>(Result<T> result)
     {

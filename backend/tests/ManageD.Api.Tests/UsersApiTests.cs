@@ -198,7 +198,9 @@ public class UsersApiTests : IClassFixture<ManageDFactory>
         var username = NewUsername();
         var registered = await (await RegisterAsync(username)).Content.ReadFromJsonAsync<UserSummary>();
 
-        var user = await _factory.CreateClient().GetFromJsonAsync<UserSummary>($"/api/users/{registered!.Id}");
+        // Looking users up needs a login, but any logged-in user can do it.
+        var reader = await _factory.CreateUserAsync("Reader");
+        var user = await reader.Client.GetFromJsonAsync<UserSummary>($"/api/users/{registered!.Id}");
 
         Assert.Equal(registered, user);
     }
