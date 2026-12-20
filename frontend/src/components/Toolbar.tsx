@@ -22,7 +22,7 @@ function dragStart(type: string, label: string) {
 function Toolbar({ presets, selectedPreset, onPresetChange, onCreateNote }: ToolbarProps) {
   return (
     <div className="toolbar" role="toolbar" aria-label="Add to board">
-      <Menu position="bottom-start" width={230}>
+      <Menu position="bottom-start" width={230} clickOutsideEvents={['pointerdown', 'touchstart']}>
         <Menu.Target>
           <Tooltip label={selectedPreset ? `Todo list · ${selectedPreset}` : 'Todo list'} openDelay={200}>
             <UnstyledButton
