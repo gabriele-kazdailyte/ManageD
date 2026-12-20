@@ -4,14 +4,7 @@ import { IconGripVertical, IconX } from '@tabler/icons-react'
 import type { TodoItem } from '../api/assets'
 import { MAX_ITEM_TEXT_LENGTH } from '../context/todoDeltas'
 import { noPasswordManager } from '../utils/noPasswordManager'
-import { getDeadlineStatus, type DeadlineStatus } from '../utils/deadlineStatus'
-
-const STATUS_LABEL: Record<DeadlineStatus, string> = {
-  pending: 'Not done, deadline not passed',
-  missed: 'Not done, deadline passed',
-  'on-time': 'Done on or before deadline',
-  late: 'Done after deadline',
-}
+import { DEADLINE_STATUS_LABEL, getDeadlineStatus } from '../utils/deadlineStatus'
 
 function shortDate(deadline: string) {
   const [year, month, day] = deadline.split('-').map(Number)
@@ -177,7 +170,7 @@ function TodoItemRow(props: RowProps) {
               className="asset-due"
               data-status={status ?? 'none'}
               onClick={() => (deadlineOpen ? closeDeadline() : setDeadlineOpen(true))}
-              aria-label={item.deadlineDate ? `Due ${item.deadlineDate}. ${STATUS_LABEL[status!]}` : `Set deadline for "${item.text}"`}
+              aria-label={item.deadlineDate ? `Due ${item.deadlineDate}. ${DEADLINE_STATUS_LABEL[status!]}` : `Set deadline for "${item.text}"`}
             >
               {item.deadlineDate ? (
                 <>

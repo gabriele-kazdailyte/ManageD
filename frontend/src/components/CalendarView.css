@@ -2,6 +2,8 @@
 .calendar {
   flex: 1;
   min-height: 0;
+  /* When the window is too short for every day to fit, the calendar scrolls, as the old one did. */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -64,10 +66,10 @@
   box-shadow: inset 0 0 0 1.5px var(--muted);
 }
 .calendar__grid {
-  flex: 1;
-  min-height: 0;
+  /* Never shrinks below its rows: each day needs room for two tasks and the "+N more" button. */
+  flex: 1 0 auto;
   display: grid;
-  grid-template-rows: auto repeat(6, minmax(0, 1fr));
+  grid-template-rows: auto repeat(6, minmax(124px, 1fr));
   border-radius: 22px;
   background: #fff;
   box-shadow: 0 1px 0 rgba(28, 43, 43, 0.06), 0 2px 4px rgba(28, 43, 43, 0.05), 0 14px 28px -10px rgba(28, 43, 43, 0.2);
@@ -198,14 +200,19 @@
   }
 }
 @media (max-width: 720px) {
+  .calendar__grid {
+    /* Tasks are dots here, so a day needs less room. */
+    grid-template-rows: auto repeat(6, minmax(96px, 1fr));
+  }
   .calendar__weekday {
     padding: 8px 4px;
     text-align: center;
   }
-  .calendar__event .calendar__text {
+  /* Only inside a day. The "+N more" list has room for the text, and needs it. */
+  .calendar__day .calendar__event .calendar__text {
     display: none;
   }
-  .calendar__event {
+  .calendar__day .calendar__event {
     min-height: 10px;
     padding: 0 4px;
   }

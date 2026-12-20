@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { ActionIcon, Button, Popover, Tooltip } from '@mantine/core'
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
 import type { AssetSnapshot } from '../api/assets'
-import { getDeadlineStatus, type DeadlineStatus } from '../utils/deadlineStatus'
+import { DEADLINE_STATUS_LABEL, getDeadlineStatus, type DeadlineStatus } from '../utils/deadlineStatus'
 import { chipColors } from '../workspaceStyle'
 import './CalendarView.css'
 
@@ -12,13 +12,6 @@ const LEGEND: { status: DeadlineStatus; label: string }[] = [
   { status: 'missed', label: 'Not done and overdue' },
   { status: 'pending', label: 'Not done and not yet overdue' },
 ]
-
-const STATUS_LABEL: Record<DeadlineStatus, string> = {
-  'on-time': 'Done on or before deadline',
-  late: 'Done after deadline',
-  missed: 'Not done, deadline passed',
-  pending: 'Not done, deadline not passed',
-}
 
 const MAX_VISIBLE = 2
 
@@ -49,7 +42,7 @@ function Chip({ entry, todayKey }: { entry: Entry; todayKey: string }) {
         tabIndex={0}
         style={{ '--chip-bg': colors.bg, '--chip-ink': colors.fg } as React.CSSProperties}
       >
-        {status ? <span className="calendar__dot" data-status={status} role="img" aria-label={STATUS_LABEL[status]} /> : null}
+        {status ? <span className="calendar__dot" data-status={status} role="img" aria-label={DEADLINE_STATUS_LABEL[status]} /> : null}
         <span className="calendar__text">{entry.text}</span>
       </div>
     </Tooltip>
