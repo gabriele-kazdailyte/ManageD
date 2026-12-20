@@ -73,7 +73,28 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    // Tells browsers to use https for this site from now on, so the session cookie never travels in plain text.
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
+
+// Security headers on every response, including the frontend's own files. Scripts may only come from this site;
+// inline styles are allowed because React Flow positions cards with them.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
+    await next();
+});
+
 // In production the built frontend is copied into wwwroot, so the app and its API share one origin
 // (the session cookie is SameSite=Strict). In development wwwroot is empty and Vite serves the frontend.
 app.UseDefaultFiles();
