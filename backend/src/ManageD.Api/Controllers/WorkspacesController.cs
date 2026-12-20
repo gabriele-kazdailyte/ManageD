@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ManageD.Api.Common;
 using ManageD.Api.Models;
 using ManageD.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -54,16 +55,19 @@ public class WorkspacesController : ApiControllerBase
         return ToActionResult(await _workspaceService.ListMembersAsync(id, CurrentUserId, cancellationToken));
     }
 
+    // Only the owner can add members; other members get 403.
     [HttpPost("{id}/members")]
     public async Task<IActionResult> AddMemberAsync(Guid id, AddMemberRequest request, CancellationToken cancellationToken)
     {
         return ToActionResult(await _workspaceService.AddMemberAsync(id, CurrentUserId, request.Username, cancellationToken));
     }
 
-    // Any member can delete the workspace: there are no owners or roles yet.
+    // Only the owner can delete; other members get 403.
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteWorkspaceAsync(Guid id, CancellationToken cancellationToken)
     {
-        return await _workspaceService.DeleteAsync(id, CurrentUserId, cancellationToken) ? NoContent() : NotFound();
+        var result = await _workspaceService.DeleteAsync(id, CurrentUserId, cancellationToken);
+
+        return result.Status == ResultStatus.Ok ? NoContent() : ToActionResult(result);
     }
 }

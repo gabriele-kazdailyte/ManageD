@@ -72,7 +72,7 @@ No user response ever includes the password or its hash.
 
 ### `POST /api/workspaces`
 
-Creates a workspace with the logged-in user as its first member.
+Creates a workspace with the logged-in user as its first member and its owner.
 
 Request:
 ```json
@@ -80,17 +80,17 @@ Request:
 ```
 Response `201`:
 ```json
-{ "id": "uuid", "name": "string" }
+{ "id": "uuid", "name": "string", "ownerId": "uuid" }
 ```
 
 ### `GET /api/workspaces`
 
-Lists the workspaces the logged-in user is a member of.
+Lists the workspaces the logged-in user is a member of. `ownerId` is the owner's user id, or `null` for a workspace made before owners existed (any member can manage those).
 
 Response `200`:
 ```json
 [
-  { "id": "uuid", "name": "string" }
+  { "id": "uuid", "name": "string", "ownerId": "uuid | null" }
 ]
 ```
 
@@ -101,13 +101,13 @@ Lists the workspace's members, sorted by display name. Only members can see them
 Response `200`:
 ```json
 [
-  { "id": "uuid", "displayName": "string" }
+  { "id": "uuid", "displayName": "string", "isOwner": false }
 ]
 ```
 
 ### `POST /api/workspaces/{id}/members`
 
-Adds a user to the workspace by username. Only members can add people. The lookup ignores capitals and surrounding spaces, like login. Adding someone who is already a member is not an error, so the same request can safely be sent twice.
+Adds a user to the workspace by username. Only the owner can add people: another member gets a `403` with `detail` `"Only the workspace owner can do that."`. The lookup ignores capitals and surrounding spaces, like login. Adding someone who is already a member is not an error, so the same request can safely be sent twice.
 
 Request:
 ```json
@@ -117,14 +117,14 @@ Request:
 
 Response `201` (the user was added) or `200` (the user was already a member):
 ```json
-{ "id": "uuid", "displayName": "string" }
+{ "id": "uuid", "displayName": "string", "isOwner": false }
 ```
 
 A missing workspace or user is a `404` with a `detail` message saying which one (`"Workspace not found."` / `"No user with that username exists."`), see Errors. A workspace the caller isn't a member of counts as missing.
 
 ### `DELETE /api/workspaces/{id}`
 
-Any member can delete the workspace (there are no owners or roles yet). Response: `204`, empty body. A missing workspace, or one the caller isn't a member of, is a `404`.
+Only the owner can delete the workspace. Response: `204`, empty body. Another member gets a `403` with `detail` `"Only the workspace owner can do that."`, and a missing workspace, or one the caller isn't a member of, is a `404`.
 
 ### `GET /api/assets/presets`
 
@@ -146,6 +146,7 @@ Assets themselves are created, read and deleted through the hub, see below.
 - Failed login: `401`, `application/problem+json` body with a `detail` message.
 - Missing or invalid session (every endpoint but register, login and logout): `401`, empty body.
 - Rate limit: register and login are limited per IP address (by default 10 registers and 5 logins a minute, set under `RateLimits` in appsettings). Going over gives a `429` with an empty body.
+- A member who isn't the owner deleting the workspace or adding a member: `403`, `application/problem+json` body with a `detail` message.
 - Missing workspace/user, or a workspace the caller isn't a member of: `404`, empty body. The exception is `POST /api/workspaces/{id}/members`, where either the workspace or the user can be missing: its `404` has an `application/problem+json` body whose `detail` says which one.
 
 ## Hub — `/hubs/workspace`

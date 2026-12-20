@@ -6,5 +6,6 @@ public enum ResultStatus
     Created,
     NotFound,
     Conflict,
-    Unauthorized
+    Unauthorized,
+    Forbidden
 }

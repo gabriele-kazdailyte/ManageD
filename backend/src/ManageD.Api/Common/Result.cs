@@ -23,6 +23,9 @@ public sealed class Result<T>
 
     public static Result<T> Unauthorized(string error) => new(ResultStatus.Unauthorized, default, error);
 
+    // Logged in and allowed to see the thing, but not to do this to it (for example, a member who isn't the owner).
+    public static Result<T> Forbidden(string error) => new(ResultStatus.Forbidden, default, error);
+
     // Converts the value if there is one, a failure is passed on unchanged.
     public Result<TOut> Map<TOut>(Func<T, TOut> convert)
     {

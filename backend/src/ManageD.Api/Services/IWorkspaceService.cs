@@ -15,15 +15,17 @@ public interface IWorkspaceService
         Guid requesterId,
         CancellationToken cancellationToken);
 
-    // NotFound("Workspace not found.") also when requesterId isn't a member.
+    // NotFound("Workspace not found.") also when requesterId isn't a member; Forbidden when they are a member but not
+    // the owner.
     Task<Result<MemberSummary>> AddMemberAsync(
         Guid workspaceId,
         Guid requesterId,
         string username,
         CancellationToken cancellationToken);
 
-    // False when the workspace doesn't exist or requesterId isn't a member.
-    Task<bool> DeleteAsync(Guid workspaceId, Guid requesterId, CancellationToken cancellationToken);
+    // Returns the deleted workspace. NotFound when it doesn't exist or requesterId isn't a member; Forbidden when they
+    // are a member but not the owner.
+    Task<Result<WorkspaceSummary>> DeleteAsync(Guid workspaceId, Guid requesterId, CancellationToken cancellationToken);
 
     Task<bool> IsMemberAsync(Guid workspaceId, Guid userId, CancellationToken cancellationToken);
 }

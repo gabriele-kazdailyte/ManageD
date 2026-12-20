@@ -184,6 +184,26 @@ describe('a session that ends while the app is open', () => {
   })
 })
 
+describe('workspace owners', () => {
+  it('shows Delete only on workspaces the user owns, or that have no owner', async () => {
+    serve({
+      ...loggedIn,
+      'GET /api/workspaces': () =>
+        json(200, [
+          { id: 'mine', name: 'Mine', ownerId: alice.id },
+          { id: 'theirs', name: 'Theirs', ownerId: 'someone-else' },
+          { id: 'old', name: 'Old', ownerId: null },
+        ]),
+    })
+
+    renderApp()
+
+    expect(await screen.findByRole('button', { name: 'Delete Mine' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Delete Old' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Delete Theirs' })).toBeNull()
+  })
+})
+
 describe('a slow server', () => {
   afterEach(() => {
     vi.useRealTimers()

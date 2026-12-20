@@ -58,7 +58,7 @@ Building on the stable core: live collaboration, richer cards, and a real board.
 
 **Accounts & members**
 - **Accounts**: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored as salted hashes, and login and sign-up are rate limited. Logging in starts a session (an HttpOnly cookie, valid for 7 days of inactivity), and every request after that is checked against it on the server, so nobody can act as someone else by sending their ID. If the session ends, for example after logging out in another tab, the app goes back to the login screen. The profile button at the bottom of the sidebar shows display name, `@username` and user ID, and has *Log out*.
-- **Workspace access**: only members can open a workspace, see or add its members, or delete it. To anyone else a workspace looks the same as one that doesn't exist.
+- **Workspace access**: only members can open a workspace and see its members. Whoever creates a workspace owns it, and only the owner can add members or delete it; the server refuses anyone else, and the app shows them an *Owner* badge instead of those buttons. To non-members a workspace looks the same as one that doesn't exist.
 - **Add members by username**: in a workspace's *Members* panel, type a teammate's username to add them, capitals don't matter. No more copying user IDs around.
 
 **Not in Beta** (moved to the Final version): recurring tasks, an activity feed / audit log, showing *where* in the sheet other people are working, and a background service that changes task statuses by itself. For now, whether an item is overdue is worked out when it is shown.

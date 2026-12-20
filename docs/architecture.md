@@ -6,7 +6,7 @@ Frontend (React) talks to two backend entry points: a REST API for users, worksp
 
 The rule: anything other people on a workspace need to see live — assets, their items, their layout — changes only through the hub. REST covers what happens before a workspace is joined (identity, creating workspaces, adding members) and plain reads.
 
-Containment: a **User** belongs to one or more **Workspace**s. A **Workspace** contains **Asset**s — a wrapper around a typed content object (`TemplateType`, `Todo` only for alpha). Workspace membership gates what's listed for a user; it isn't role-based — RBAC (owner/editor/viewer per asset) stays out of scope, see `alpha.md`.
+Containment: a **User** belongs to one or more **Workspace**s. A **Workspace** contains **Asset**s — a wrapper around a typed content object (`TemplateType`, `Todo` only for alpha). Workspace membership gates who can see a workspace, and its owner (the creator) is the only one who can delete it or add members. Finer roles (owner/editor/viewer per asset) stay out of scope, see `alpha.md`.
 
 CORS is enabled from the start, for both the REST API and the hub, with allowed origins read from configuration so production can set its own. Credentials are allowed, so origins are listed explicitly, never a wildcard.
 
@@ -37,6 +37,7 @@ Exact request/response/payload shapes are in `api-contract.md` — this doc cove
 | `Id` | uuid | Identity. |
 | `Name` | string | Workspace name. |
 | `CreatedAt` | datetime, UTC | When it was created. |
+| `OwnerId` | uuid, nullable, ForeignKey→User | The creator, who alone can delete it or add members. Null for workspaces made before owners existed (any member manages those), and set to null if the owner's account is deleted. |
 | `Users` | many-to-many navigation | Members. Membership gates what is listed for a user. |
 | `Assets` | one-to-many navigation | The assets on this workspace. |
 
@@ -105,8 +106,8 @@ ASP.NET Core cookie authentication, set up in `SessionCookie`.
 | `POST /api/workspaces` | Creates a workspace and adds the logged-in user as its first member. |
 | `GET /api/workspaces` | Lists the workspaces the logged-in user is a member of. |
 | `GET /api/workspaces/{id}/members` | Lists the members. Members only. |
-| `POST /api/workspaces/{id}/members` | Adds a user to the workspace, looked up by `username` (case-insensitive). Members only. |
-| `DELETE /api/workspaces/{id}` | Deletes a workspace. Any member can; there are no owners yet. |
+| `POST /api/workspaces/{id}/members` | Adds a user to the workspace, looked up by `username` (case-insensitive). Owner only; other members get `403`. |
+| `DELETE /api/workspaces/{id}` | Deletes a workspace. Owner only; other members get `403`. |
 
 ### AssetsController — `/api/assets`
 
@@ -118,7 +119,7 @@ Assets are created (optionally seeded from a preset), updated and deleted throug
 
 Validation failures return the framework-default 400 `application/problem+json` body. A missing workspace/user returns an empty 404.
 
-Membership is the access rule: only members of a workspace can list its members, add people, delete it, or join it on the hub. `WorkspaceService` takes the caller's id (`requesterId`) and treats a workspace they aren't a member of exactly like a missing one, so a non-member gets the same `404` and can't learn which workspace ids exist. Per-asset roles (RBAC) are still deferred.
+Membership is the access rule: only members of a workspace can list its members, add people, delete it, or join it on the hub. `WorkspaceService` takes the caller's id (`requesterId`) and treats a workspace they aren't a member of exactly like a missing one, so a non-member gets the same `404` and can't learn which workspace ids exist. On top of that, the owner (`Workspace.OwnerId`, the creator) is the only one who can delete the workspace or add members; another member gets `Result.Forbidden`, which the controller turns into a `403` with a message. So the three answers mean different things: `404` you can't see it, `403` you can see it but this isn't yours to do, `2xx` done. A workspace with no owner (made before owners existed) can be managed by any member. Per-asset roles (RBAC) are still deferred.
 
 ## SignalR Hub — `WorkspaceHub` at `/hubs/workspace`
 

@@ -3,6 +3,7 @@ import { apiFetch } from './session'
 export type Member = {
   id: string
   displayName: string
+  isOwner: boolean
 }
 
 export type AddMemberOutcome = 'added' | 'alreadyMember'

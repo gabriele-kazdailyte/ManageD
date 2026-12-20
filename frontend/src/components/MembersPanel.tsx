@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { addMember, listMembers, type Member } from '../api/workspaces'
 import { useUser } from '../context/UserContext'
+import { canManageWorkspace } from '../workspaceAccess'
 import './MembersPanel.css'
 
 type MembersPanelProps = {
@@ -25,6 +26,10 @@ function MembersPanel({ workspaceId }: MembersPanelProps) {
   const [draftUsername, setDraftUsername] = useState('')
   const [isAdding, setIsAdding] = useState(false)
   const [message, setMessage] = useState<PanelMessage | null>(null)
+
+  // The members list says who the owner is. No owner means a workspace from before owners, which anyone can manage.
+  const owner = members.find((member) => member.isOwner)
+  const canAddMembers = canManageWorkspace(owner?.id ?? null, identity.userId)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -103,31 +108,37 @@ function MembersPanel({ workspaceId }: MembersPanelProps) {
                     {member.displayName.trim().charAt(0).toUpperCase() || 'U'}
                   </span>
                   <span className="members-panel__name">{member.displayName}</span>
+                  {member.isOwner ? <span className="members-panel__owner">Owner</span> : null}
                   {member.id === identity.userId ? <span className="members-panel__you">(you)</span> : null}
                 </li>
               ))}
             </ul>
           )}
 
-          <form className="members-panel__form" onSubmit={handleAddMember}>
-            <label htmlFor="memberUsername">Add a member by their username</label>
-            <div className="members-panel__row">
-              <input
-                id="memberUsername"
-                type="text"
-                value={draftUsername}
-                onChange={(event) => setDraftUsername(event.target.value)}
-                placeholder="Username"
-                maxLength={32}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={isAdding}
-              />
-              <button type="submit" disabled={isAdding}>
-                {isAdding ? 'Adding…' : 'Add'}
-              </button>
-            </div>
-          </form>
+          {/* Only the owner can add members (the server refuses anyone else with a 403), so others get a note instead. */}
+          {isLoading || loadError ? null : !canAddMembers ? (
+            <p className="members-panel__status">Only the owner can add members.</p>
+          ) : (
+            <form className="members-panel__form" onSubmit={handleAddMember}>
+              <label htmlFor="memberUsername">Add a member by their username</label>
+              <div className="members-panel__row">
+                <input
+                  id="memberUsername"
+                  type="text"
+                  value={draftUsername}
+                  onChange={(event) => setDraftUsername(event.target.value)}
+                  placeholder="Username"
+                  maxLength={32}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={isAdding}
+                />
+                <button type="submit" disabled={isAdding}>
+                  {isAdding ? 'Adding…' : 'Add'}
+                </button>
+              </div>
+            </form>
+          )}
 
           {message ? (
             <p

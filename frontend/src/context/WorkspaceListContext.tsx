@@ -4,6 +4,9 @@ import { apiFetch } from '../api/session'
 export type Workspace = {
   id: string
   name: string
+  // Only the owner can delete the workspace or add members. Null for workspaces made before owners existed,
+  // which any member can manage.
+  ownerId: string | null
 }
 
 type WorkspaceListContextValue = {
