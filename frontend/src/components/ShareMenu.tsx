@@ -3,6 +3,7 @@ import { Button, Popover, Text, TextInput } from '@mantine/core'
 import { IconUserPlus } from '@tabler/icons-react'
 import { addMember, listMembers, type Member } from '../api/workspaces'
 import { useUser } from '../context/UserContext'
+import { noPasswordManager } from '../utils/noPasswordManager'
 import PersonAvatar from './PersonAvatar'
 
 type ShareMenuProps = {
@@ -126,8 +127,8 @@ function ShareMenu({ workspaceId }: ShareMenuProps) {
               value={username}
               onChange={(event) => setUsername(event.currentTarget.value)}
               maxLength={32}
-              autoComplete="off"
               spellCheck={false}
+              {...noPasswordManager}
               disabled={isAdding}
               style={{ flex: 1 }}
             />

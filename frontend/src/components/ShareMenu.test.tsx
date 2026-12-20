@@ -73,6 +73,16 @@ describe('ShareMenu', () => {
     expect((await within(popup).findByRole('alert')).textContent).toBe('No user has that username.')
   })
 
+  it('keeps password managers away from the username field', async () => {
+    const { popup } = await setup()
+
+    const field = within(popup).getByLabelText('Add a member by their username')
+    expect(field.getAttribute('autocomplete')).toBe('off')
+    expect(field.getAttribute('data-bwignore')).toBe('true')
+    expect(field.getAttribute('data-1p-ignore')).toBe('true')
+    expect(field.getAttribute('data-lpignore')).toBe('true')
+  })
+
   it('asks for a username before sending anything', async () => {
     const { user, popup } = await setup()
 

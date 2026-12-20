@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import { ActionIcon, Button, Text } from '@mantine/core'
 import { IconNote, IconX } from '@tabler/icons-react'
 import type { AssetDelta, AssetSnapshot } from '../api/assets'
+import { noPasswordManager } from '../utils/noPasswordManager'
 import './AssetCard.css'
 
 type NoteCardProps = {
@@ -73,6 +74,7 @@ function StickyNoteAsset({ asset, isDeleting, onDelete, onUpdate }: NoteCardProp
           maxLength={5000}
           placeholder="Write a note…"
           aria-label="Sticky note Markdown"
+          {...noPasswordManager}
           onChange={(event) =>
             setDraft({ assetId: asset.id, savedContent: asset.noteContent, content: event.target.value })
           }

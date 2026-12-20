@@ -12,6 +12,7 @@ import {
   setDoneDelta,
 } from '../context/todoDeltas'
 import TodoItemRow from './TodoItemRow'
+import { noPasswordManager } from '../utils/noPasswordManager'
 import './AssetCard.css'
 
 type TodoCardProps = {
@@ -123,6 +124,7 @@ function TodoAsset({ asset, isDeleting, onDelete, onUpdate }: TodoCardProps) {
             }
           }}
           aria-label="Add item"
+          {...noPasswordManager}
         />
       </div>
     </article>

@@ -98,6 +98,23 @@ describe('adding items', () => {
   })
 })
 
+describe('password managers', () => {
+  it('are told to leave the add field, the item text and the date field alone', async () => {
+    const { user } = setup()
+    const fields = [screen.getByLabelText('Add item'), screen.getAllByLabelText('Item text')[0]]
+
+    await user.click(screen.getByRole('button', { name: 'Set deadline for "Task a"' }))
+    fields.push(screen.getByPlaceholderText('YYYY/MM/DD'))
+
+    for (const field of fields) {
+      expect(field.getAttribute('autocomplete')).toBe('off')
+      expect(field.getAttribute('data-bwignore')).toBe('true')
+      expect(field.getAttribute('data-1p-ignore')).toBe('true')
+      expect(field.getAttribute('data-lpignore')).toBe('true')
+    }
+  })
+})
+
 describe('ticking items', () => {
   it('ticking sends isDone and today as the completed date', async () => {
     const { asset, onUpdate, user } = setup()

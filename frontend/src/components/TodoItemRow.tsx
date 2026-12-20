@@ -3,6 +3,7 @@ import { ActionIcon, Checkbox, Popover, TextInput, Tooltip } from '@mantine/core
 import { IconGripVertical, IconX } from '@tabler/icons-react'
 import type { TodoItem } from '../api/assets'
 import { MAX_ITEM_TEXT_LENGTH } from '../context/todoDeltas'
+import { noPasswordManager } from '../utils/noPasswordManager'
 import { getDeadlineStatus, type DeadlineStatus } from '../utils/deadlineStatus'
 
 const STATUS_LABEL: Record<DeadlineStatus, string> = {
@@ -154,6 +155,7 @@ function TodoItemRow(props: RowProps) {
             }
           }}
           aria-label="Item text"
+          {...noPasswordManager}
         />
         <Popover
           opened={deadlineOpen}
@@ -193,6 +195,7 @@ function TodoItemRow(props: RowProps) {
               placeholder="YYYY/MM/DD"
               inputMode="numeric"
               data-autofocus
+              {...noPasswordManager}
               value={deadlineText}
               onChange={(event) => {
                 const value = event.currentTarget.value
