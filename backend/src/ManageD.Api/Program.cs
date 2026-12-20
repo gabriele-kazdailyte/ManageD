@@ -74,6 +74,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+// In production the built frontend is copied into wwwroot, so the app and its API share one origin
+// (the session cookie is SameSite=Strict). In development wwwroot is empty and Vite serves the frontend.
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
@@ -83,6 +87,10 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => fa
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
+
+// Client-side routes (e.g. /workspaces/{id}) load the frontend, but unknown API paths stay a 404.
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 await app.RunAsync();
 
