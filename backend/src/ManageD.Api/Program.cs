@@ -26,7 +26,7 @@ builder.Services.AddDbContext<ManageDDbContext>(options =>
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ManageDDbContext>("database", tags: ["ready"]);
-builder.Services.AddSingleton<AppMetrics>();
+builder.Services.AddSingleton<IAppMetrics, AppMetrics>();
 builder.Services.AddMonitoring(builder.Configuration);
 
 builder.Services.AddScoped<IAssetStore, EfAssetStore>();
@@ -84,21 +84,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-// Security headers on every response, including the frontend's own files. Scripts may only come from this site;
-// inline styles are allowed because React Flow positions cards with them, and images from any https site because
-// sticky notes are Markdown and can show pictures from the web.
-app.Use(async (context, next) =>
-{
-    var headers = context.Response.Headers;
-    headers["X-Content-Type-Options"] = "nosniff";
-    headers["X-Frame-Options"] = "DENY";
-    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
-    await next();
-});
+app.UseSecurityHeaders();
 
 // In production the built frontend is copied into wwwroot, so the app and its API share one origin
 // (the session cookie is SameSite=Strict). In development wwwroot is empty and Vite serves the frontend.
