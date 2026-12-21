@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
+  diagramBounds,
   MIN_SHAPE_HEIGHT,
   MIN_SHAPE_WIDTH,
   getTextLayout,
@@ -35,21 +36,30 @@ const CORNERS: { corner: Corner; label: string; cx: number; cy: number; cursor: 
 ]
 
 // How many screen pixels one canvas unit is, so handles and outlines keep the same on-screen size as on the board.
-function useCanvasScale(ref: { current: SVGSVGElement | null }) {
+type View = { x: number; y: number; width: number; height: number }
+
+// Where the canvas content sits inside the svg element: the scale, and the margins left by fitting the view's
+// proportions into the element's.
+function viewLayout(rect: { width: number; height: number }, view: View) {
+  const scale = Math.min(rect.width / view.width, rect.height / view.height)
+  return { scale, offsetX: (rect.width - view.width * scale) / 2, offsetY: (rect.height - view.height * scale) / 2 }
+}
+
+function useCanvasScale(ref: { current: SVGSVGElement | null }, view: View) {
   const [scale, setScale] = useState(1)
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       const rect = el.getBoundingClientRect()
-      const next = Math.min(rect.width / CANVAS_WIDTH, rect.height / CANVAS_HEIGHT)
+      const next = viewLayout(rect, view).scale
       if (next > 0) setScale(next)
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ref])
+  }, [ref, view])
   return scale
 }
 
@@ -69,18 +79,39 @@ export default function FlowChartCanvas({
   const svgRef = useRef<SVGSVGElement>(null)
   const dragRef = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const resizeRef = useRef<{ id: string; pointerId: number; corner: Corner; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null)
-  const scale = useCanvasScale(svgRef)
+  // The editor opens zoomed to the content; it widens only when a shape ends up outside what is visible.
+  const [view, setView] = useState<View>(() => diagramBounds(diagram))
+  const scale = useCanvasScale(svgRef, view)
   const selectedShapeId = selected?.startsWith('shape:') ? selected.slice(6) : null
   const selectedLineId = selected?.startsWith('line:') ? selected.slice(5) : null
 
   const getCanvasPoint = (event: { clientX: number; clientY: number }) => {
     const rect = svgRef.current?.getBoundingClientRect()
     if (!rect) return { x: 0, y: 0 }
-    return {
-      x: ((event.clientX - rect.left) / rect.width) * CANVAS_WIDTH,
-      y: ((event.clientY - rect.top) / rect.height) * CANVAS_HEIGHT,
-    }
+    if (rect.width === 0 || rect.height === 0) return { x: 0, y: 0 }
+    const { scale: k, offsetX, offsetY } = viewLayout(rect, view)
+    return { x: view.x + (event.clientX - rect.left - offsetX) / k, y: view.y + (event.clientY - rect.top - offsetY) / k }
   }
+
+  // Zoom out to the content again if a shape sits outside the visible area (it was dropped or added there).
+  const refitIfNeeded = () => {
+    if (dragRef.current || resizeRef.current) return
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect || rect.width === 0 || rect.height === 0) return
+    const { scale: k, offsetX, offsetY } = viewLayout(rect, view)
+    const left = view.x - offsetX / k
+    const top = view.y - offsetY / k
+    const right = left + rect.width / k
+    const bottom = top + rect.height / k
+    const outside = diagram.shapes.some((shape) => {
+      const size = shapeSize(shape)
+      return shape.x < left || shape.y < top || shape.x + size.width > right || shape.y + size.height > bottom
+    })
+    if (outside) setView(diagramBounds(diagram))
+  }
+  const shapeCount = diagram.shapes.length
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refitIfNeeded, [shapeCount])
 
   const activateShape = (shape: DiagramShape) => {
     if (!connectMode) {
@@ -187,12 +218,12 @@ export default function FlowChartCanvas({
     <svg
       ref={svgRef}
       className={connectMode ? 'flow-editor__canvas flow-editor__canvas--connecting' : 'flow-editor__canvas'}
-      viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
+      viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
       role="group"
       aria-label="Flow chart canvas"
       onPointerMove={moveShapePointer}
-      onPointerUp={() => { dragRef.current = null; resizeRef.current = null }}
-      onPointerCancel={() => { dragRef.current = null; resizeRef.current = null }}
+      onPointerUp={() => { dragRef.current = null; resizeRef.current = null; refitIfNeeded() }}
+      onPointerCancel={() => { dragRef.current = null; resizeRef.current = null; refitIfNeeded() }}
       onClick={() => { if (!connectMode) setSelected(null) }}
     >
       <defs>
