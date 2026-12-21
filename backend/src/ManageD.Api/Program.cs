@@ -82,7 +82,8 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 // Security headers on every response, including the frontend's own files. Scripts may only come from this site;
-// inline styles are allowed because React Flow positions cards with them.
+// inline styles are allowed because React Flow positions cards with them, and images from any https site because
+// sticky notes are Markdown and can show pictures from the web.
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
@@ -91,7 +92,7 @@ app.Use(async (context, next) =>
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
+        "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
     await next();
 });
 
