@@ -2,45 +2,51 @@
   width: 100%;
   height: 100%;
   min-height: 180px;
-  padding: 12px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
 }
 
 .flow-chart__header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  border-bottom: 1px solid rgba(28, 43, 43, 0.08);
 }
 
-.flow-chart__header h2 {
+.flow-chart__title {
   margin: 0;
-  color: var(--text-h);
-  font-size: 15px;
 }
 
 .flow-chart__edit {
-  margin-left: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: var(--bg);
+  border: 0;
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.flow-chart__edit:hover,
+.flow-chart__edit:focus-visible {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.flow-chart .asset-card__delete {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
 }
 
-.flow-chart__delete {
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 18px;
-  cursor: pointer;
+.flow-chart .asset-card__delete:hover,
+.flow-chart .asset-card__delete:focus-visible {
+  background: var(--accent-bg);
+  color: var(--text-h);
 }
 
 .flow-chart__blank {
@@ -92,14 +98,22 @@
 .flow-editor {
   position: fixed;
   z-index: 10000;
-  inset: 0;
+  inset: 24px;
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: 18px;
   box-sizing: border-box;
-  background: var(--panel);
+  overflow: hidden;
+  border: 1px solid rgba(28, 43, 43, 0.08);
+  border-radius: 28px;
+  background: var(--surface);
   color: var(--text);
   font: inherit;
+  box-shadow:
+    0 0 0 100vmax rgba(28, 43, 43, 0.35),
+    0 0 0 1px rgba(28, 43, 43, 0.06),
+    0 4px 8px rgba(28, 43, 43, 0.06),
+    0 20px 40px -12px rgba(28, 43, 43, 0.28);
 }
 
 .flow-editor__header,
@@ -112,13 +126,16 @@
 
 .flow-editor__header {
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .flow-editor__header h2 {
   margin: 0;
   color: var(--text-h);
-  font-size: 20px;
+  font-family: var(--heading);
+  font-size: var(--t-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .flow-editor__warning {
@@ -131,8 +148,8 @@
 .flow-editor select,
 .flow-editor input {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 7px 10px;
+  border-radius: 14px;
+  padding: 8px 12px;
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -140,6 +157,8 @@
 
 .flow-editor button {
   cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .flow-editor button[aria-pressed="true"] {
@@ -148,7 +167,12 @@
 }
 
 .flow-editor__toolbar {
-  padding-bottom: 12px;
+  flex: 0 0 auto;
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
 }
 
 .flow-editor__workspace {
@@ -163,8 +187,8 @@
   min-width: 0;
   height: 100%;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background-color: var(--bg);
+  border-radius: 18px;
+  background-color: var(--surface);
   background-image: radial-gradient(var(--border) 0.8px, transparent 0.8px);
   background-size: 20px 20px;
   touch-action: none;
@@ -237,6 +261,11 @@
   width: min(230px, 25vw);
   flex: 0 0 min(230px, 25vw);
   overflow: auto;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
 }
 
 .flow-editor__properties label {
@@ -244,7 +273,8 @@
   flex-direction: column;
   gap: 6px;
   margin-bottom: 14px;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .flow-editor__properties input[type="range"] {
@@ -277,7 +307,9 @@
 
 @media (max-width: 650px) {
   .flow-editor {
+    inset: 8px;
     padding: 10px;
+    border-radius: 22px;
   }
 
   .flow-editor__workspace {

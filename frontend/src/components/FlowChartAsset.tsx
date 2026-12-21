@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { IconChartDots, IconX } from '@tabler/icons-react'
 import type { AssetDelta, AssetSnapshot } from '../api/assets'
 import FlowChartPreview from './FlowChartPreview'
 import FlowChartEditor from './flowchart/FlowChartEditor'
 import { useDiagramDraft } from './flowchart/useDiagramDraft'
+import './AssetCard.css'
 import './FlowChartAsset.css'
 
 type FlowChartAssetProps = {
@@ -38,18 +40,23 @@ export default function FlowChartAsset({
   }, [asset.id, onEditorOpened, openOnMount])
 
   return (
-    <article className="flow-chart">
-      <header className="flow-chart__header asset-drag-handle">
-        <h2>{asset.title}</h2>
-        <button type="button" className="flow-chart__edit nodrag" onClick={() => setIsOpen(true)}>Edit</button>
+    <article className="asset-card flow-chart">
+      <header className="asset-card__head flow-chart__header asset-drag-handle">
+        <span className="asset-card__icon" aria-hidden="true">
+          <IconChartDots size={16} stroke={2} />
+        </span>
+        <h2 className="asset-card__title flow-chart__title" title={asset.title}>{asset.title}</h2>
+        <button type="button" className="flow-chart__edit nodrag" onClick={() => setIsOpen(true)}>
+          Edit
+        </button>
         <button
           type="button"
-          className="flow-chart__delete nodrag"
+          className="asset-card__delete nodrag"
           onClick={() => onDelete(asset)}
           disabled={isDeleting}
           aria-label={`Delete ${asset.title}`}
         >
-          ×
+          <IconX size={16} />
         </button>
       </header>
       <FlowChartPreview assetId={asset.id} diagram={diagram} />
