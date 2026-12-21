@@ -1,5 +1,6 @@
 import { Menu, Tooltip, UnstyledButton } from '@mantine/core'
-import { IconCheck, IconChecklist, IconChevronDown, IconNote } from '@tabler/icons-react'
+import { IconCheck, IconChecklist, IconChevronDown, IconNote, IconTable } from '@tabler/icons-react'
+import { useNavigate } from 'react-router-dom'
 import type { PresetInfo } from '../api/assets'
 import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from './assetRegistry'
 import './Toolbar.css'
@@ -28,6 +29,25 @@ function Toolbar({
 }: ToolbarProps) {
   const todoDefinition = ASSET_CARD_REGISTRY.find((definition) => definition.templateType === 'Todo')!
   const standaloneDefinitions = ASSET_CARD_REGISTRY.filter((definition) => !definition.supportsPresets)
+  const navigate = useNavigate()
+  const flowChartDefinition = standaloneDefinitions.find((definition) => definition.templateType === 'FlowChart')
+  const noteDefinition = standaloneDefinitions.find((definition) => definition.templateType === 'Note')
+
+  const renderAssetTool = (definition: AssetCardDefinition) => (
+    <Tooltip key={definition.templateType} label={definition.toolbarLabel} openDelay={200}>
+      <UnstyledButton
+        className={`toolbar__tool toolbar__tool--${definition.templateType.toLowerCase()}`}
+        draggable
+        onDragStart={dragStart(definition.dragMime, definition.defaultTitle)}
+        onClick={() => onCreateAsset(definition)}
+        aria-label={`Draggable ${definition.toolbarLabel} block`}
+      >
+        {definition.templateType === 'Note'
+          ? <IconNote size={20} stroke={2} />
+          : <span aria-hidden="true">FC</span>}
+      </UnstyledButton>
+    </Tooltip>
+  )
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Add to board">
@@ -65,21 +85,17 @@ function Toolbar({
         </Menu.Dropdown>
       </Menu>
 
-      {standaloneDefinitions.map((definition) => (
-        <Tooltip key={definition.templateType} label={definition.toolbarLabel} openDelay={200}>
-          <UnstyledButton
-            className={`toolbar__tool toolbar__tool--${definition.templateType.toLowerCase()}`}
-            draggable
-            onDragStart={dragStart(definition.dragMime, definition.defaultTitle)}
-            onClick={() => onCreateAsset(definition)}
-            aria-label={`Draggable ${definition.toolbarLabel} block`}
-          >
-            {definition.templateType === 'Note'
-              ? <IconNote size={20} stroke={2} />
-              : <span aria-hidden="true">FC</span>}
-          </UnstyledButton>
-        </Tooltip>
-      ))}
+      {noteDefinition ? renderAssetTool(noteDefinition) : null}
+      {flowChartDefinition ? renderAssetTool(flowChartDefinition) : null}
+      <Tooltip label="Table" openDelay={200}>
+        <UnstyledButton
+          className="toolbar__tool toolbar__tool--table"
+          onClick={() => navigate('/table')}
+          aria-label="Table"
+        >
+          <IconTable size={20} stroke={2} />
+        </UnstyledButton>
+      </Tooltip>
     </div>
   )
 }

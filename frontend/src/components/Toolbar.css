@@ -33,6 +33,11 @@
   color: #4a3b00;
 }
 
+.toolbar__tool--table {
+  background: var(--accent-bg);
+  color: var(--accent-hover);
+}
+
 .toolbar__tool:hover {
   transform: translateY(-1px) rotate(-3deg);
 }

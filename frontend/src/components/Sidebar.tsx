@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useMatch } from 'react-router-dom'
 import { useMediaQuery } from '@mantine/hooks'
 import { ActionIcon, Tooltip } from '@mantine/core'
-import { IconCalendar, IconChevronsLeft, IconChevronsRight, IconHome2, IconLayoutBoard, IconTable } from '@tabler/icons-react'
+import { IconCalendar, IconChevronsLeft, IconChevronsRight, IconHome2, IconLayoutBoard } from '@tabler/icons-react'
 import { useView, type WorkspaceView } from '../context/ViewContext'
 import { useWorkspaceList } from '../context/WorkspaceListContext'
 import { WS_TILES, iconLetter } from '../workspaceStyle'
@@ -19,7 +19,6 @@ function Sidebar() {
   const { view, setView } = useView()
   const activeId = useMatch('/workspaces/:workspaceId')?.params.workspaceId
   const onHome = useMatch({ path: '/', end: true })
-  const onTable = useMatch({ path: '/table', end: true })
   const [userCollapsed, setUserCollapsed] = useState(false)
   // On a small screen the sidebar is always the icon rail.
   const isSmall = useMediaQuery('(max-width: 900px)') ?? false
@@ -56,18 +55,6 @@ function Sidebar() {
           >
             <span className="sidebar__row-icon"><IconHome2 size={18} stroke={1.75} /></span>
             <span className="sidebar__row-name">Home</span>
-          </Link>
-        </Tooltip>
-
-        <Tooltip label="Table" position="right" disabled={!collapsed}>
-          <Link
-            className="sidebar__row"
-            to="/table"
-            aria-current={onTable ? 'page' : undefined}
-            aria-label={collapsed ? 'Table' : undefined}
-          >
-            <span className="sidebar__row-icon"><IconTable size={18} stroke={1.75} /></span>
-            <span className="sidebar__row-name">Table</span>
           </Link>
         </Tooltip>
 
