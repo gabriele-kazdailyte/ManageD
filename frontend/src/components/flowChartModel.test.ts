@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edgePoint, lineSegment, shapeSize, getTextLayout, parseDiagram, type DiagramShape, type ShapeType } from './flowChartModel'
+import { diagramBounds, edgePoint, lineSegment, shapeSize, getTextLayout, parseDiagram, type DiagramShape, type ShapeType } from './flowChartModel'
 
 describe('parseDiagram', () => {
   it('accepts saved text sizes and older shapes without them', () => {
@@ -124,5 +124,27 @@ describe('lineSegment', () => {
     const near: DiagramShape = { ...b, x: 110 }
     const seg = lineSegment({ startArrow: true, endArrow: true }, a, near, 50)
     expect(seg.x1).toBeLessThanOrEqual(seg.x2)
+  })
+})
+
+describe('diagramBounds', () => {
+  const shape = (x: number, y: number, width: number, height: number): DiagramShape => ({ id: `${x}-${y}`, type: 'rectangle', text: '', x, y, width, height })
+  it('covers the whole canvas when there is nothing to fit', () => {
+    expect(diagramBounds({ shapes: [], lines: [] })).toEqual({ x: 0, y: 0, width: 1200, height: 720 })
+  })
+  it('wraps the shapes with air around them, in the canvas proportions', () => {
+    const b = diagramBounds({ shapes: [shape(300, 200, 200, 100), shape(700, 400, 200, 100)], lines: [] })
+    expect(b.width / b.height).toBeCloseTo(1200 / 720)
+    expect(b.x).toBeLessThanOrEqual(300 - 48)
+    expect(b.x + b.width).toBeGreaterThanOrEqual(900 + 48)
+    expect(b.y).toBeLessThanOrEqual(200)
+    expect(b.y + b.height).toBeGreaterThanOrEqual(500)
+  })
+  it('does not blow up a single small shape', () => {
+    expect(diagramBounds({ shapes: [shape(500, 300, 100, 60)], lines: [] }).width).toBeGreaterThanOrEqual(480)
+  })
+  it('stays inside the canvas for content at its edges', () => {
+    const b = diagramBounds({ shapes: [shape(0, 0, 100, 60), shape(1100, 660, 100, 60)], lines: [] })
+    expect(b).toEqual({ x: 0, y: 0, width: 1200, height: 720 })
   })
 })

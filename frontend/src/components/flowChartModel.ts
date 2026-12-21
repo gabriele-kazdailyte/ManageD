@@ -86,6 +86,37 @@ export function parseDiagram(content: string): Diagram {
   return candidate as Diagram
 }
 
+// The part of the canvas a diagram occupies, with some air around it, for cards that show it "fit to content".
+// It never gets smaller than MIN_FIT_WIDTH x MIN_FIT_HEIGHT (a lone small shape is not blown up) and stays inside the canvas.
+const FIT_PADDING = 48
+const MIN_FIT_WIDTH = 480
+const MIN_FIT_HEIGHT = 288
+export function diagramBounds(diagram: Diagram) {
+  if (diagram.shapes.length === 0) return { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT }
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const shape of diagram.shapes) {
+    const size = shapeSize(shape)
+    left = Math.min(left, shape.x)
+    top = Math.min(top, shape.y)
+    right = Math.max(right, shape.x + size.width)
+    bottom = Math.max(bottom, shape.y + size.height)
+  }
+  // Keep the canvas's 5:3 shape, so the card fills evenly whichever way the content is stretched.
+  const ratio = CANVAS_WIDTH / CANVAS_HEIGHT
+  let width = Math.max(MIN_FIT_WIDTH, right - left + 2 * FIT_PADDING)
+  let height = Math.max(MIN_FIT_HEIGHT, bottom - top + 2 * FIT_PADDING)
+  if (width / height < ratio) width = height * ratio
+  else height = width / ratio
+  width = Math.min(width, CANVAS_WIDTH)
+  height = Math.min(height, CANVAS_HEIGHT)
+  const x = Math.min(Math.max(0, (left + right) / 2 - width / 2), CANVAS_WIDTH - width)
+  const y = Math.min(Math.max(0, (top + bottom) / 2 - height / 2), CANVAS_HEIGHT - height)
+  return { x, y, width, height }
+}
+
 export function shapeSize(shape: DiagramShape) {
   return {
     width: Math.max(MIN_SHAPE_WIDTH, shape.width ?? (shape.type === 'rectangle' ? 180 : 150)),

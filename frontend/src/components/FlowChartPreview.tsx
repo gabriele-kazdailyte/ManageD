@@ -1,6 +1,5 @@
 import {
-  CANVAS_HEIGHT,
-  CANVAS_WIDTH,
+  diagramBounds,
   getTextLayout,
   lineSegment,
   shapeSize,
@@ -21,10 +20,11 @@ function FlowChartPreview({ assetId, diagram }: FlowChartPreviewProps) {
     )
   }
 
+  const bounds = diagramBounds(diagram)
   return (
     <svg
       className="flow-chart__preview nodrag"
-      viewBox={`0 0 ${CANVAS_WIDTH} ${CANVAS_HEIGHT}`}
+      viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
       role="img"
       aria-label="Flow chart diagram preview"
     >
