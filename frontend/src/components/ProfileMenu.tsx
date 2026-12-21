@@ -50,6 +50,7 @@ function ProfileMenu({ compact }: ProfileMenuProps) {
 
   return (
     <Popover
+      clickOutsideEvents={['pointerdown', 'touchstart']}
       position={compact ? 'right-end' : 'top-start'}
       width={260}
       trapFocus

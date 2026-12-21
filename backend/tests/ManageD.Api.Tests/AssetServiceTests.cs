@@ -103,6 +103,22 @@ public class AssetServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Flow_chart_assets_start_with_empty_content_and_no_items()
+    {
+        var context = _db.CreateContext();
+        var workspace = new Workspace { Id = Guid.NewGuid(), Name = "w", CreatedAt = DateTime.UtcNow };
+        context.Workspaces.Add(workspace);
+        await context.SaveChangesAsync();
+        var service = new AssetService(new EfAssetStore(context));
+
+        var chart = await service.CreateAsync("Flow Chart", workspace.Id, TemplateType.FlowChart, cancellationToken: CancellationToken.None);
+
+        Assert.Equal(TemplateType.FlowChart, chart.TemplateType);
+        Assert.Empty(chart.NoteContent);
+        Assert.Empty(chart.Items);
+    }
+
+    [Fact]
     public async Task New_assets_are_created_on_top_of_their_workspace()
     {
         var context = _db.CreateContext();

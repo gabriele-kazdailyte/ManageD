@@ -5,6 +5,7 @@ import { useWorkspaceName } from '../context/WorkspaceListContext'
 import Presence from './Presence'
 import ShareMenu from './ShareMenu'
 import Toolbar from './Toolbar'
+import type { AssetCardDefinition } from './assetRegistry'
 import './WorkspaceTopBar.css'
 
 type WorkspaceTopBarProps = {
@@ -13,11 +14,11 @@ type WorkspaceTopBarProps = {
   presets: PresetInfo[]
   selectedPreset: string | null
   onPresetChange: (presetName: string | null) => void
-  onCreateNote: () => void
+  onCreateAsset: (definition: AssetCardDefinition) => void
 }
 
 // The workspace name, what can be added to the board, who is here, and Share.
-function WorkspaceTopBar({ workspaceId, viewers, presets, selectedPreset, onPresetChange, onCreateNote }: WorkspaceTopBarProps) {
+function WorkspaceTopBar({ workspaceId, viewers, presets, selectedPreset, onPresetChange, onCreateAsset }: WorkspaceTopBarProps) {
   const name = useWorkspaceName(workspaceId) ?? 'Workspace'
 
   return (
@@ -28,7 +29,7 @@ function WorkspaceTopBar({ workspaceId, viewers, presets, selectedPreset, onPres
         </Text>
       </Tooltip>
       <span className="topbar__divider" aria-hidden="true" />
-      <Toolbar presets={presets} selectedPreset={selectedPreset} onPresetChange={onPresetChange} onCreateNote={onCreateNote} />
+      <Toolbar presets={presets} selectedPreset={selectedPreset} onPresetChange={onPresetChange} onCreateAsset={onCreateAsset} />
       <span className="topbar__spacer" />
       <Presence viewers={viewers} />
       <ShareMenu workspaceId={workspaceId} />

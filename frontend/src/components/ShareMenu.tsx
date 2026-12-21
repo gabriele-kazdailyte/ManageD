@@ -94,7 +94,7 @@ function ShareMenu({ workspaceId }: ShareMenuProps) {
           <PersonAvatar key={member.id} name={member.displayName} size={30} />
         ))}
       </span>
-      <Popover position="bottom-end" width={300} trapFocus returnFocus>
+      <Popover position="bottom-end" width={300} trapFocus returnFocus clickOutsideEvents={['pointerdown', 'touchstart']}>
         <Popover.Target>
           <Button
             leftSection={<IconUserPlus size={16} />}
