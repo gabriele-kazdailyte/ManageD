@@ -26,7 +26,7 @@ builder.Services.AddDbContext<ManageDDbContext>(options =>
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ManageDDbContext>("database", tags: ["ready"]);
-builder.Services.AddSingleton<AppMetrics>();
+builder.Services.AddSingleton<IAppMetrics, AppMetrics>();
 builder.Services.AddMonitoring(builder.Configuration);
 
 builder.Services.AddScoped<IAssetStore, EfAssetStore>();
@@ -77,7 +77,15 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
+if (!app.Environment.IsDevelopment())
+{
+    // Tells browsers to use https for this site from now on, so the session cookie never travels in plain text.
+    app.UseHsts();
+}
+
 app.UseHttpsRedirection();
+app.UseSecurityHeaders();
+
 // In production the built frontend is copied into wwwroot, so the app and its API share one origin
 // (the session cookie is SameSite=Strict). In development wwwroot is empty and Vite serves the frontend.
 app.UseDefaultFiles();

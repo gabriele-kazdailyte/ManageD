@@ -11,10 +11,12 @@ public class WorkspaceService : IWorkspaceService
     public const string OwnerOnlyError = "Only the workspace owner can do that.";
 
     private readonly ManageDDbContext _dbContext;
+    private readonly ILogger<WorkspaceService> _logger;
 
-    public WorkspaceService(ManageDDbContext dbContext)
+    public WorkspaceService(ManageDDbContext dbContext, ILogger<WorkspaceService> logger)
     {
         _dbContext = dbContext;
+        _logger = logger;
     }
 
     public async Task<Result<WorkspaceSummary>> CreateAsync(string name, Guid creatorUserId, CancellationToken cancellationToken)
@@ -37,6 +39,7 @@ public class WorkspaceService : IWorkspaceService
 
         _dbContext.Workspaces.Add(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} created workspace {WorkspaceId}", creator.Id, workspace.Id);
 
         return Result<WorkspaceSummary>.Created(new WorkspaceSummary(workspace.Id, workspace.Name, workspace.OwnerId));
     }
@@ -102,6 +105,7 @@ public class WorkspaceService : IWorkspaceService
 
         if (!CanManage(workspace, requesterId))
         {
+            LogOwnerOnlyRefused(requesterId, workspaceId, "add members");
             return Result<MemberSummary>.Forbidden(OwnerOnlyError);
         }
 
@@ -123,6 +127,11 @@ public class WorkspaceService : IWorkspaceService
 
         workspace.Users.Add(user);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation(
+            "User {RequesterId} added user {UserId} to workspace {WorkspaceId}",
+            requesterId,
+            user.Id,
+            workspaceId);
 
         return Result<MemberSummary>.Created(member);
     }
@@ -140,11 +149,13 @@ public class WorkspaceService : IWorkspaceService
 
         if (!CanManage(workspace, requesterId))
         {
+            LogOwnerOnlyRefused(requesterId, workspaceId, "delete it");
             return Result<WorkspaceSummary>.Forbidden(OwnerOnlyError);
         }
 
         _dbContext.Workspaces.Remove(workspace);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} deleted workspace {WorkspaceId}", requesterId, workspaceId);
         return Result<WorkspaceSummary>.Ok(new WorkspaceSummary(workspace.Id, workspace.Name, workspace.OwnerId));
     }
 
@@ -153,6 +164,15 @@ public class WorkspaceService : IWorkspaceService
     private static bool CanManage(Workspace workspace, Guid requesterId)
     {
         return workspace.OwnerId is null || workspace.OwnerId == requesterId;
+    }
+
+    private void LogOwnerOnlyRefused(Guid requesterId, Guid workspaceId, string action)
+    {
+        _logger.LogWarning(
+            "User {UserId} is not the owner of workspace {WorkspaceId} and can't {Action}",
+            requesterId,
+            workspaceId,
+            action);
     }
 
     public Task<bool> IsMemberAsync(Guid workspaceId, Guid userId, CancellationToken cancellationToken)

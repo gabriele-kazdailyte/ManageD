@@ -80,3 +80,14 @@ describe('the empty board', () => {
     expect(onDrop).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('a card type this version does not know', () => {
+  it('is drawn as the first registered card, with its title and drag handle', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderBoard({ assets: [{ ...card, title: 'From a newer version', templateType: 'Kanban' as AssetSnapshot['templateType'] }] })
+
+    const title = screen.getByText('From a newer version')
+    expect(title.closest('.asset-drag-handle')).not.toBeNull()
+    warn.mockRestore()
+  })
+})

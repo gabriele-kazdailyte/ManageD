@@ -33,8 +33,8 @@
   <PropertyGroup>
     <Include>[ManageD.Api]*</Include>
     <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
-    <Threshold>50</Threshold>
-    <ThresholdType>line</ThresholdType>
+    <Threshold>80</Threshold>
+    <ThresholdType>line,branch</ThresholdType>
   </PropertyGroup>
 
 </Project>

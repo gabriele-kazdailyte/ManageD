@@ -13,8 +13,8 @@ public class WorkspaceHub : Hub
     private readonly IAssetService _assetService;
     private readonly IPresenceService _presenceService;
     private readonly IAssetLocks _locks;
-    private readonly IPresetCatalog _presets;
-    private readonly AppMetrics _metrics;
+    private readonly IAppMetrics _metrics;
+    private readonly ILogger<WorkspaceHub> _logger;
 
     public WorkspaceHub(
         IWorkspaceService workspaceService,
@@ -22,16 +22,16 @@ public class WorkspaceHub : Hub
         IAssetService assetService,
         IPresenceService presenceService,
         IAssetLocks locks,
-        IPresetCatalog presets,
-        AppMetrics metrics)
+        IAppMetrics metrics,
+        ILogger<WorkspaceHub> logger)
     {
         _workspaceService = workspaceService;
         _userService = userService;
         _assetService = assetService;
         _presenceService = presenceService;
         _locks = locks;
-        _presets = presets;
         _metrics = metrics;
+        _logger = logger;
     }
 
     public override async Task OnConnectedAsync()
@@ -58,6 +58,7 @@ public class WorkspaceHub : Hub
 
         var join = await _presenceService.JoinAsync(Context.ConnectionId, workspaceId, userId, displayName);
         var assets = await _assetService.GetWorkspaceAssetsAsync(workspaceId, cancellationToken);
+        _logger.LogInformation("User {UserId} joined workspace {WorkspaceId}", userId, workspaceId);
 
         if (join.IsFirstConnectionForUser)
         {
@@ -73,7 +74,14 @@ public class WorkspaceHub : Hub
         var left = await _presenceService.LeaveAsync(Context.ConnectionId, workspaceId);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(workspaceId));
 
-        if (left is { WasLastConnectionForUser: true })
+        if (left is null)
+        {
+            return;
+        }
+
+        LogLeft(left);
+
+        if (left.WasLastConnectionForUser)
         {
             await Clients.Group(GroupName(workspaceId)).SendAsync("UserLeft", new UserLeftNotice(left.UserId));
         }
@@ -90,39 +98,11 @@ public class WorkspaceHub : Hub
     {
         EnsureJoined(workspaceId);
 
-        if (x is float xValue && !float.IsFinite(xValue) || y is float yValue && !float.IsFinite(yValue))
-        {
-            throw new InvalidRequestException("Asset coordinates must be finite numbers.");
-        }
-
-        if (string.IsNullOrWhiteSpace(title))
-        {
-            throw new InvalidRequestException("Title can't be empty.");
-        }
-
-        if (title.Trim().Length > DeltaApplier.MaxTitleLength)
-        {
-            throw new InvalidRequestException($"Title can't be longer than {DeltaApplier.MaxTitleLength} characters.");
-        }
-
-        IReadOnlyList<string>? initialItems = null;
-        if (presetName is not null)
-        {
-            if (!TemplateTypeDefinition.For(templateType ?? TemplateType.Todo).SupportsPresets)
-            {
-                throw new InvalidRequestException("Sticky notes and flow charts can't be filled from a to-do preset.");
-            }
-
-            var preset = await _presets.FindAsync(presetName, Context.ConnectionAborted)
-                ?? throw new UnknownPresetException(presetName);
-            initialItems = preset.ItemTexts;
-        }
-
         var asset = await _assetService.CreateAsync(
-            title,
+            title ?? string.Empty,
             workspaceId,
             templateType ?? TemplateType.Todo,
-            initialItems,
+            presetName,
             x ?? 0,
             y ?? 0,
             Context.ConnectionAborted);
@@ -174,12 +154,22 @@ public class WorkspaceHub : Hub
 
         var leftWorkspaces = await _presenceService.LeaveAllAsync(Context.ConnectionId);
 
-        foreach (var left in leftWorkspaces.Where(result => result.WasLastConnectionForUser))
+        foreach (var left in leftWorkspaces)
         {
-            await Clients.Group(GroupName(left.WorkspaceId)).SendAsync("UserLeft", new UserLeftNotice(left.UserId));
+            LogLeft(left);
+
+            if (left.WasLastConnectionForUser)
+            {
+                await Clients.Group(GroupName(left.WorkspaceId)).SendAsync("UserLeft", new UserLeftNotice(left.UserId));
+            }
         }
 
         await base.OnDisconnectedAsync(exception);
+    }
+
+    private void LogLeft(PresenceLeaveResult left)
+    {
+        _logger.LogInformation("User {UserId} left workspace {WorkspaceId}", left.UserId, left.WorkspaceId);
     }
 
     private void EnsureJoined(Guid workspaceId)

@@ -12,6 +12,7 @@ export default defineConfig({
       include: ['src/**'],
       exclude: ['src/**/*.test.*', 'src/main.tsx'],
       reporter: ['text', 'html', 'cobertura', 'json-summary'],
+      thresholds: { lines: 80, branches: 80 },
     },
   },
   server: {

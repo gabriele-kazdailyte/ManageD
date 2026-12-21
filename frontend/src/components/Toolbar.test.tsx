@@ -38,6 +38,11 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Draggable Flow Chart block' })).toBeTruthy()
   })
 
+  it('names the list block after its card type when no label is given', () => {
+    render(<Toolbar presets={presets} selectedPreset={null} onPresetChange={vi.fn()} onCreateAsset={vi.fn()} />)
+    expect(todoTool('Todo List')).toBeTruthy()
+  })
+
   it('uses the label it is given for the list block', () => {
     setup(null, 'Checklist')
     expect(todoTool('Checklist')).toBeTruthy()

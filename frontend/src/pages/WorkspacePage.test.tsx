@@ -197,6 +197,19 @@ describe('loading and connection', () => {
     expect(screen.getByRole('alert').textContent).toContain('Disconnected from the server.')
   })
 
+  it('shows the reconnecting spinner only for the connection message, not for other errors', async () => {
+    await openPage()
+
+    await hub.change('reconnecting')
+    expect(screen.getByRole('alert').className).toContain('status-banner--warn')
+
+    hub.connection.state = HubConnectionState.Reconnecting
+    drop({ 'application/todo-list': 'Todo List' })
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Not connected to the server.'))
+    expect(screen.getByRole('alert').className).toContain('status-banner--error')
+  })
+
   it('closes the connection when the page is left', async () => {
     const { unmount } = await openPage()
 
@@ -252,6 +265,57 @@ describe('views', () => {
     await hub.change('reconnecting')
 
     expect(screen.getByRole('alert').textContent).toContain('Reconnecting')
+  })
+})
+
+describe('empty board', () => {
+  async function openEmptyPage() {
+    hub.server.joined = { assets: [], viewers: [alice] }
+    renderPage()
+    await screen.findByText('Your board is empty')
+    return userEvent.setup()
+  }
+
+  const created = () => [...calls('CreateAssetAt'), ...calls('CreateAsset')]
+
+  it('offers a button for every kind of card', async () => {
+    await openEmptyPage()
+
+    expect(screen.getByRole('button', { name: 'Add a todo list' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add a sticky note' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add a flow chart' })).toBeTruthy()
+  })
+
+  it('creates a todo list from the selected preset', async () => {
+    const user = await openEmptyPage()
+    await user.click(screen.getByRole('button', { name: 'Draggable Todo List block' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sprint (3)' }))
+
+    await user.click(screen.getByRole('button', { name: 'Add a todo list' }))
+
+    await waitFor(() => expect(created()).toHaveLength(1))
+    expect(created()[0].slice(1, 5)).toEqual(['w1', 'Todo List', 'Todo', 'Sprint'])
+  })
+
+  it('creates a flow chart without the preset', async () => {
+    const user = await openEmptyPage()
+    await user.click(screen.getByRole('button', { name: 'Draggable Todo List block' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Sprint (3)' }))
+
+    await user.click(screen.getByRole('button', { name: 'Add a flow chart' }))
+
+    await waitFor(() => expect(created()).toHaveLength(1))
+    expect(created()[0].slice(1, 5)).toEqual(['w1', 'Flow Chart', 'FlowChart', null])
+  })
+
+  it('shows an error when the card cannot be created', async () => {
+    const user = await openEmptyPage()
+    hub.server.errors.set('CreateAssetAt', new Error('Failed. HubException: Title is too long.'))
+    hub.server.errors.set('CreateAsset', new Error('Failed. HubException: Title is too long.'))
+
+    await user.click(screen.getByRole('button', { name: 'Add a sticky note' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Title is too long.')
   })
 })
 

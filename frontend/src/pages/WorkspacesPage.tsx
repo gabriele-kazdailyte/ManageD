@@ -128,6 +128,7 @@ function WorkspacesPage() {
         size="sm"
         closeOnClickOutside={false}
         closeOnEscape={deletingId === null}
+        withCloseButton={deletingId === null}
       >
         <Text size="sm" mb="md">
           Are you sure you want to delete <strong>{workspaceToDelete?.name}</strong>? This action cannot be undone.
