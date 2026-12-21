@@ -146,6 +146,21 @@ describe('size and z-order', () => {
   })
 })
 
+describe('minimum card size', () => {
+  it('raises a flow chart saved smaller than its minimum, and leaves a big enough one alone', () => {
+    const [small, big] = assetsToNodes(
+      [asset('a', { templateType: 'FlowChart', sizeX: 100, sizeY: 90 }), asset('b', { templateType: 'FlowChart', sizeX: 500, sizeY: 400 })],
+      new Set(),
+    )
+    expect([small.width, small.height]).toEqual([280, 200])
+    expect([big.width, big.height]).toEqual([500, 400])
+  })
+  it('keeps the smaller minimum for todo lists and notes', () => {
+    const [node] = assetsToNodes([asset('a', { sizeX: 100, sizeY: 90 })], new Set())
+    expect([node.width, node.height]).toEqual([200, 160])
+  })
+})
+
 describe('newCardPosition', () => {
   it('puts the anchor point at the given point, rounded', () => {
     expect(newCardPosition({ x: 500.4, y: 300.6 }, { x: 130, y: 20 })).toEqual({ x: 370, y: 281 })

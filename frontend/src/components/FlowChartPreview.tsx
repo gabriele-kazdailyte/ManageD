@@ -2,7 +2,7 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   getTextLayout,
-  shapeCenter,
+  lineSegment,
   shapeSize,
   type Diagram,
 } from './flowChartModel'
@@ -29,8 +29,8 @@ function FlowChartPreview({ assetId, diagram }: FlowChartPreviewProps) {
       aria-label="Flow chart diagram preview"
     >
       <defs>
-        <marker id={`flow-preview-arrow-${assetId}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+        <marker id={`flow-preview-arrow-${assetId}`} markerUnits="userSpaceOnUse" markerWidth="30" markerHeight="30" refX="9" refY="15" orient="auto-start-reverse" style={{ color: 'var(--text)' }}>
+          <path d="M 2 3 L 28 15 L 2 27 L 9 15 z" fill="currentColor" />
         </marker>
       </defs>
       {diagram.lines.map((line) => {
@@ -39,15 +39,14 @@ function FlowChartPreview({ assetId, diagram }: FlowChartPreviewProps) {
         if (!from || !to) {
           return null
         }
-        const start = shapeCenter(from)
-        const end = shapeCenter(to)
+        const { x1, y1, x2, y2 } = lineSegment(line, from, to, 19)
         return (
           <line
             key={line.id}
-            x1={start.x}
-            y1={start.y}
-            x2={end.x}
-            y2={end.y}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
             className="flow-chart__preview-line"
             strokeDasharray={line.style === 'dashed' ? '12 8' : line.style === 'dotted' ? '2 8' : undefined}
             strokeLinecap={line.style === 'dotted' ? 'round' : undefined}
@@ -80,7 +79,7 @@ function FlowChartPreview({ assetId, diagram }: FlowChartPreviewProps) {
                   style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }}
                 />
             ) : (
-                <rect width={size.width} height={size.height} style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }} />
+                <rect width={size.width} height={size.height} rx={14} style={{ fill: shape.fillColor ?? 'var(--accent-bg)' }} />
             )}
             <text
               x={size.width / 2}

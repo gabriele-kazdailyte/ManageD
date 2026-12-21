@@ -22,6 +22,11 @@ export function handleBeforeDelete(toDelete: AssetNode[], onDelete: (asset: Asse
 export const MIN_CARD_WIDTH = 200
 export const MIN_CARD_HEIGHT = 160
 export const MAX_CARD_SIZE = 1200
+// A flow chart needs room for its preview and for the Edit button beside its title.
+export const MIN_FLOWCHART_WIDTH = 280
+export const MIN_FLOWCHART_HEIGHT = 200
+export const minCardSize = (type: string) =>
+  type === 'FlowChart' ? { width: MIN_FLOWCHART_WIDTH, height: MIN_FLOWCHART_HEIGHT } : { width: MIN_CARD_WIDTH, height: MIN_CARD_HEIGHT }
 
 const GRID_COLUMNS = 3
 const GRID_SPACING = 280
@@ -68,8 +73,10 @@ export function assetsToNodes(
     const type = asset.templateType
 
     // 0 means auto size: no width/height, so the card sizes itself.
-    const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? asset.sizeX : undefined
-    const height = isBeingChanged && before ? before.height : asset.sizeY > 0 ? asset.sizeY : undefined
+    // A saved size below the card's minimum (a flow chart saved smaller than it may be now) is raised to it.
+    const min = minCardSize(type)
+    const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? Math.max(asset.sizeX, min.width) : undefined
+    const height = isBeingChanged && before ? before.height : asset.sizeY > 0 ? Math.max(asset.sizeY, min.height) : undefined
     const zIndex = asset.zPos
 
     // Reuse the previous node object when nothing changed, so React Flow and the node components can skip work.

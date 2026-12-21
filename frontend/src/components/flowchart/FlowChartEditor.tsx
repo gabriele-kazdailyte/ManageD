@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Button, Tooltip } from '@mantine/core'
+import { IconArrowNarrowRight, IconCheck, IconSitemap } from '@tabler/icons-react'
 import type { AssetSnapshot } from '../../api/assets'
 import type { Diagram, DiagramLine, DiagramShape, ShapeType } from '../flowChartModel'
 import FlowChartCanvas from './FlowChartCanvas'
+import ShapeGlyph from './ShapeGlyph'
 import ShapeProperties from './ShapeProperties'
 import '../FlowChartAsset.css'
 
@@ -87,6 +90,14 @@ export default function FlowChartEditor({
     }
   }
 
+  const connectLabel = connectMode ? (connectFrom ? 'Choose destination' : 'Choose start shape') : 'Connect shapes'
+  const shapeTools = [
+    { type: 'rectangle', label: 'Add square / rectangle', tip: 'Add rectangle' },
+    { type: 'oval', label: 'Add oval', tip: 'Add oval' },
+    { type: 'rhombus', label: 'Add rhombus', tip: 'Add decision' },
+    { type: 'triangle', label: 'Add triangle', tip: 'Add triangle' },
+  ] as const
+
   return createPortal(
     <section
       className="flow-editor"
@@ -96,27 +107,36 @@ export default function FlowChartEditor({
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <header className="flow-editor__header">
-        <h2 id={`flow-title-${asset.id}`}>{asset.title}</h2>
-        <p className="flow-editor__warning" role="note">Multiple editors use last-write-wins; editing the same chart at the same time can overwrite other changes.</p>
-        <button type="button" onClick={onClose} aria-label="Close flow chart editor">Done</button>
+      <header className="flow-editor__topbar">
+        <span className="flow-editor__icon" aria-hidden="true"><IconSitemap size={18} /></span>
+        <h2 className="flow-editor__title" id={`flow-title-${asset.id}`} title={asset.title}>{asset.title}</h2>
+        <span className="flow-editor__divider" aria-hidden="true" />
+        <div className="flow-editor__tools" role="toolbar" aria-label="Flow chart tools">
+          {shapeTools.map(({ type, label, tip }) => (
+            <Tooltip key={type} label={tip} openDelay={200}>
+              <button type="button" className={`flow-editor__tool flow-editor__tool--${type}`} aria-label={label} onClick={() => addShape(type)}>
+                <ShapeGlyph type={type} />
+              </button>
+            </Tooltip>
+          ))}
+          <span className="flow-editor__divider" aria-hidden="true" />
+          <Tooltip label={connectLabel} openDelay={200}>
+            <button
+              type="button"
+              className="flow-editor__tool flow-editor__tool--connect"
+              aria-label={connectLabel}
+              aria-pressed={connectMode}
+              onClick={() => { setConnectMode((current) => !current); setConnectFrom(null) }}
+            >
+              <IconArrowNarrowRight size={20} />
+            </button>
+          </Tooltip>
+        </div>
+        <span className="flow-editor__spacer" />
+        <span className="flow-editor__status" data-saving={dirty ? '' : undefined} aria-live="polite">{dirty ? 'Saving…' : 'Saved'}</span>
+        <Button leftSection={<IconCheck size={16} />} onClick={onClose} aria-label="Close flow chart editor">Done</Button>
       </header>
-      <div className="flow-editor__toolbar" aria-label="Flow chart tools">
-        {(['rectangle', 'oval', 'rhombus', 'triangle'] as const).map((type) => (
-          <button type="button" key={type} onClick={() => addShape(type)}>
-            Add {type === 'rectangle' ? 'square / rectangle' : type}
-          </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={connectMode}
-          onClick={() => { setConnectMode((current) => !current); setConnectFrom(null) }}
-        >
-          {connectMode ? (connectFrom ? 'Choose destination' : 'Choose start shape') : 'Connect shapes'}
-        </button>
-        {selected ? <button type="button" onClick={removeSelected}>Delete selected</button> : null}
-      </div>
-      <div className="flow-editor__workspace">
+      <div className="flow-editor__stage">
         <FlowChartCanvas
           assetId={asset.id}
           diagram={diagram}
@@ -130,6 +150,11 @@ export default function FlowChartEditor({
           removeShape={removeShape}
           createId={createId}
         />
+        {connectMode ? (
+          <p className="flow-editor__bubble" role="status">
+            {connectFrom ? 'Now click the shape it points to' : 'Click the shape to start from'}
+          </p>
+        ) : null}
         <ShapeProperties
           selectedShape={selectedShape}
           selectedLine={selectedLine}
@@ -137,9 +162,9 @@ export default function FlowChartEditor({
           setFontSizeDraft={setFontSizeDraft}
           updateShape={updateShape}
           updateLine={updateLine}
-          contentError={contentError}
-          dirty={dirty}
+          onDelete={removeSelected}
         />
+        {contentError ? <p className="flow-editor__alert" role="alert">{contentError}</p> : null}
       </div>
     </section>,
     document.body,

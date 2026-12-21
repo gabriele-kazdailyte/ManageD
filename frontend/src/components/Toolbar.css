@@ -33,6 +33,11 @@
   color: #4a3b00;
 }
 
+.toolbar__tool--flowchart {
+  background: var(--ws-blue-bg);
+  color: var(--ws-blue-text);
+}
+
 .toolbar__tool:hover {
   transform: translateY(-1px) rotate(-3deg);
 }

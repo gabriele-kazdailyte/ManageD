@@ -48,7 +48,7 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     templateType: 'FlowChart',
     node: FlowChartNode,
     icon: FlowChartToolIcon,
-    minimapColor: '#6fb3b8',
+    minimapColor: '#badfe7',
     dragMime: 'application/flow-chart',
     toolbarLabel: 'Flow Chart',
     defaultTitle: 'Flow Chart',

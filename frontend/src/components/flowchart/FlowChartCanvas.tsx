@@ -1,11 +1,11 @@
-import { useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   MIN_SHAPE_HEIGHT,
   MIN_SHAPE_WIDTH,
   getTextLayout,
-  shapeCenter,
+  lineSegment,
   shapeSize,
   type Diagram,
   type DiagramShape,
@@ -25,6 +25,34 @@ type FlowChartCanvasProps = {
   createId: () => string
 }
 
+type Corner = 'nw' | 'ne' | 'sw' | 'se'
+const FRAME_GAP = 6
+const CORNERS: { corner: Corner; label: string; cx: number; cy: number; cursor: string }[] = [
+  { corner: 'nw', label: 'top left', cx: 0, cy: 0, cursor: 'nwse-resize' },
+  { corner: 'ne', label: 'top right', cx: 1, cy: 0, cursor: 'nesw-resize' },
+  { corner: 'sw', label: 'bottom left', cx: 0, cy: 1, cursor: 'nesw-resize' },
+  { corner: 'se', label: 'bottom right', cx: 1, cy: 1, cursor: 'nwse-resize' },
+]
+
+// How many screen pixels one canvas unit is, so handles and outlines keep the same on-screen size as on the board.
+function useCanvasScale(ref: { current: SVGSVGElement | null }) {
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const rect = el.getBoundingClientRect()
+      const next = Math.min(rect.width / CANVAS_WIDTH, rect.height / CANVAS_HEIGHT)
+      if (next > 0) setScale(next)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref])
+  return scale
+}
+
 export default function FlowChartCanvas({
   assetId,
   diagram,
@@ -40,7 +68,8 @@ export default function FlowChartCanvas({
 }: FlowChartCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const dragRef = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
-  const resizeRef = useRef<{ id: string; pointerId: number; startX: number; startY: number; width: number; height: number } | null>(null)
+  const resizeRef = useRef<{ id: string; pointerId: number; corner: Corner; startX: number; startY: number; x: number; y: number; width: number; height: number } | null>(null)
+  const scale = useCanvasScale(svgRef)
   const selectedShapeId = selected?.startsWith('shape:') ? selected.slice(6) : null
   const selectedLineId = selected?.startsWith('line:') ? selected.slice(5) : null
 
@@ -80,12 +109,12 @@ export default function FlowChartCanvas({
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
-  const startShapeResize = (event: ReactPointerEvent<SVGCircleElement>, shape: DiagramShape) => {
+  const startShapeResize = (event: ReactPointerEvent<SVGElement>, shape: DiagramShape, corner: Corner) => {
     event.stopPropagation()
     const point = getCanvasPoint(event)
     const size = shapeSize(shape)
     setSelected(`shape:${shape.id}`)
-    resizeRef.current = { id: shape.id, pointerId: event.pointerId, startX: point.x, startY: point.y, width: size.width, height: size.height }
+    resizeRef.current = { id: shape.id, pointerId: event.pointerId, corner, startX: point.x, startY: point.y, x: shape.x, y: shape.y, width: size.width, height: size.height }
     svgRef.current?.setPointerCapture?.(event.pointerId)
   }
 
@@ -93,13 +122,17 @@ export default function FlowChartCanvas({
     const resize = resizeRef.current
     if (resize && resize.pointerId === event.pointerId) {
       const point = getCanvasPoint(event)
+      const west = resize.corner.includes('w')
+      const north = resize.corner.includes('n')
+      const dx = point.x - resize.startX
+      const dy = point.y - resize.startY
+      const width = Math.max(MIN_SHAPE_WIDTH, Math.min(west ? resize.x + resize.width : CANVAS_WIDTH - resize.x, resize.width + (west ? -dx : dx)))
+      const height = Math.max(MIN_SHAPE_HEIGHT, Math.min(north ? resize.y + resize.height : CANVAS_HEIGHT - resize.y, resize.height + (north ? -dy : dy)))
+      const x = west ? resize.x + resize.width - width : resize.x
+      const y = north ? resize.y + resize.height - height : resize.y
       updateDiagram((current) => ({
         ...current,
-        shapes: current.shapes.map((shape) => shape.id !== resize.id ? shape : {
-          ...shape,
-          width: Math.max(MIN_SHAPE_WIDTH, Math.min(CANVAS_WIDTH - shape.x, resize.width + point.x - resize.startX)),
-          height: Math.max(MIN_SHAPE_HEIGHT, Math.min(CANVAS_HEIGHT - shape.y, resize.height + point.y - resize.startY)),
-        }),
+        shapes: current.shapes.map((shape) => shape.id !== resize.id ? shape : { ...shape, x, y, width, height }),
       }))
       return
     }
@@ -163,25 +196,28 @@ export default function FlowChartCanvas({
       onClick={() => { if (!connectMode) setSelected(null) }}
     >
       <defs>
-        <marker id={`flow-arrow-${assetId}`} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+        {/* The marker is anchored at its notch (refX 6), so the line ends inside the head and the tip lands 13 units further on. */}
+        <marker id={`flow-arrow-${assetId}`} markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="6" refY="10" orient="auto-start-reverse" style={{ color: 'var(--text)' }}>
+          <path d="M 1 2 L 19 10 L 1 18 L 6 10 z" fill="currentColor" />
+        </marker>
+        <marker id={`flow-arrow-selected-${assetId}`} markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="6" refY="10" orient="auto-start-reverse" style={{ color: 'var(--accent)' }}>
+          <path d="M 1 2 L 19 10 L 1 18 L 6 10 z" fill="currentColor" />
         </marker>
       </defs>
       {diagram.lines.map((line) => {
         const from = diagram.shapes.find((shape) => shape.id === line.from)
         const to = diagram.shapes.find((shape) => shape.id === line.to)
         if (!from || !to) return null
-        const start = shapeCenter(from)
-        const end = shapeCenter(to)
+        const { x1, y1, x2, y2 } = lineSegment(line, from, to, 13)
         return (
           <line
             key={line.id}
-            x1={start.x} y1={start.y} x2={end.x} y2={end.y}
+            x1={x1} y1={y1} x2={x2} y2={y2}
             className={selectedLineId === line.id ? 'flow-editor__line flow-editor__line--selected' : 'flow-editor__line'}
             strokeDasharray={line.style === 'dashed' ? '12 8' : line.style === 'dotted' ? '2 8' : undefined}
             strokeLinecap={line.style === 'dotted' ? 'round' : undefined}
-            markerStart={line.startArrow ? `url(#flow-arrow-${assetId})` : undefined}
-            markerEnd={line.endArrow ? `url(#flow-arrow-${assetId})` : undefined}
+            markerStart={line.startArrow ? `url(#flow-arrow${selectedLineId === line.id ? '-selected' : ''}-${assetId})` : undefined}
+            markerEnd={line.endArrow ? `url(#flow-arrow${selectedLineId === line.id ? '-selected' : ''}-${assetId})` : undefined}
             role="button"
             aria-label="Connector line"
             onClick={(event) => { event.stopPropagation(); setSelected(`line:${line.id}`) }}
@@ -212,7 +248,7 @@ export default function FlowChartCanvas({
             ) : shape.type === 'triangle' ? (
               <polygon points={`${size.width / 2},0 ${size.width},${size.height} 0,${size.height}`} style={{ fill: shape.fillColor ?? 'var(--bg)' }} />
             ) : (
-              <rect width={size.width} height={size.height} style={{ fill: shape.fillColor ?? 'var(--bg)' }} />
+              <rect width={size.width} height={size.height} rx={10} style={{ fill: shape.fillColor ?? 'var(--bg)' }} />
             )}
             <text x={size.width / 2} y={textLayout.y} textAnchor="middle" dominantBaseline="middle" fontSize={textLayout.fontSize} style={{ fill: shape.textColor ?? 'var(--text-h)' }}>
               {textLayout.lines.map((line, index) => (
@@ -220,7 +256,24 @@ export default function FlowChartCanvas({
               ))}
             </text>
             {isSelected && !connectMode ? (
-              <circle className="flow-editor__resize-handle" cx={size.width} cy={size.height} r="7" role="button" tabIndex={0} aria-label={`Resize ${shape.type} shape`} onPointerDown={(event) => startShapeResize(event, shape)} />
+              <>
+                <rect
+                  className="flow-editor__frame"
+                  x={-FRAME_GAP / scale} y={-FRAME_GAP / scale}
+                  width={size.width + (2 * FRAME_GAP) / scale} height={size.height + (2 * FRAME_GAP) / scale}
+                  rx={12 / scale} style={{ strokeWidth: 1.5 / scale, strokeDasharray: `${6 / scale} ${4 / scale}` }}
+                />
+                {CORNERS.map(({ corner, label, cx, cy, cursor }) => (
+                  <circle
+                    key={corner}
+                    className="flow-editor__resize-handle"
+                    cx={cx * size.width} cy={cy * size.height} r={7 / scale}
+                    style={{ cursor, strokeWidth: 2 / scale }}
+                    {...(corner === 'se' ? { role: 'button', tabIndex: 0, 'aria-label': `Resize ${shape.type} shape` } : { role: 'button', tabIndex: -1, 'aria-label': `Resize ${shape.type} shape from ${label}` })}
+                    onPointerDown={(event) => startShapeResize(event, shape, corner)}
+                  />
+                ))}
+              </>
             ) : null}
           </g>
         )
