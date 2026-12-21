@@ -2,7 +2,7 @@
 
 Exact wire shapes for REST and the hub. Backend and frontend both build against this — if a shape needs to change, update it here first, then tell the other side.
 
-Types: `uuid` = string, `datetime` = ISO 8601 string, UTC, `templateType` = enum name as a string (`"Todo"` — the only value in alpha), never its numeric value. `"type | null"` inside a JSON block is schema notation for an optional/nullable field, not a literal value to send.
+Types: `uuid` = string, `datetime` = ISO 8601 string, UTC, `templateType` = enum name as a string (`"Todo"`, `"Note"`, or `"FlowChart"`), never its numeric value. `"type | null"` inside a JSON block is schema notation for an optional/nullable field, not a literal value to send.
 
 ## REST
 
