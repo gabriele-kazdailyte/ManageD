@@ -1,6 +1,5 @@
 import type { Node } from '@xyflow/react'
 import type { AssetDelta, AssetSnapshot } from '../../api/assets'
-import { getAssetCardDefinition } from '../assetRegistry'
 
 export type AssetNodeData = {
   asset: AssetSnapshot
@@ -66,7 +65,7 @@ export function assetsToNodes(
     const position = isBeingChanged && before ? before.position : (savedPosition ?? slots.get(asset.id) ?? { x: 0, y: 0 })
 
     const isDeleting = deletingIds.has(asset.id)
-    const type = getAssetCardDefinition(asset.templateType).nodeType
+    const type = asset.templateType
 
     // 0 means auto size: no width/height, so the card sizes itself.
     const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? asset.sizeX : undefined
