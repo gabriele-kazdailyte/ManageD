@@ -93,6 +93,27 @@ describe('WorkspacesPage (Home)', () => {
     expect(screen.getByRole('link', { name: /Theirs/ })).toBeTruthy()
   })
 
+  it('cannot be closed in any way while the workspace is being deleted', async () => {
+    let finishDelete = () => {}
+    const deleting = new Promise<Response>((resolve) => {
+      finishDelete = () => resolve(new Response(null, { status: 204 }))
+    })
+    const user = setup({ 'DELETE /api/workspaces/w1': () => deleting as unknown as Response })
+    await user.click(await screen.findByRole('button', { name: 'Delete Launch' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete workspace?' })
+    expect(dialog.querySelector('.mantine-Modal-close')).not.toBeNull()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete workspace' }))
+
+    await waitFor(() => expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(true))
+    expect(dialog.querySelector('.mantine-Modal-close')).toBeNull()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Delete workspace?' })).toBeTruthy()
+
+    finishDelete()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('cancelling the dialog keeps the workspace', async () => {
     const user = setup()
     await user.click(await screen.findByRole('button', { name: 'Delete Launch' }))

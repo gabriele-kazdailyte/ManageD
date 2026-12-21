@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Checkbox, Modal, Text } from '@mantine/core'
-import { IconChecklist, IconNote } from '@tabler/icons-react'
+import { IconChecklist } from '@tabler/icons-react'
 import { useParams } from 'react-router-dom'
 import { loadPresets, type AssetDelta, type AssetSnapshot, type PresetInfo } from '../api/assets'
 import Board from '../components/board/Board'
@@ -142,20 +142,8 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
     }
   }
 
-  const createNote = () => {
-    createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-      setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
-    )
-  }
-
-  const createTodo = () => {
-    createAsset('Todo List', selectedPreset, 'Todo', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-      setActionError(createError instanceof Error ? createError.message : 'Could not create the todo list.'),
-    )
-  }
-
   const shownError = actionError ?? workspaceError ?? statusMessage
-  const errorTone = connectionStatus === 'reconnecting' ? 'warn' : 'error'
+  const errorTone = shownError === statusMessage && connectionStatus === 'reconnecting' ? 'warn' : 'error'
   const isDeleting = assetToDelete ? deletingIds.has(assetToDelete.id) : false
 
   return (
@@ -189,8 +177,16 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
                 <h2>Your board is empty</h2>
                 <p>Drag a todo list or a sticky note in from the top bar, or drop one in the middle of the board.</p>
                 <div className="board-empty__actions">
-                  <Button leftSection={<IconChecklist size={16} />} onClick={createTodo}>Add a todo list</Button>
-                  <Button variant="default" leftSection={<IconNote size={16} />} onClick={createNote}>Add a sticky note</Button>
+                  {ASSET_CARD_REGISTRY.map((definition, index) => (
+                    <Button
+                      key={definition.templateType}
+                      variant={index === 0 ? 'filled' : 'default'}
+                      leftSection={<definition.icon size={16} />}
+                      onClick={() => handleCreateAsset(definition)}
+                    >
+                      Add a {definition.toolbarLabel.toLowerCase()}
+                    </Button>
+                  ))}
                 </div>
               </div>
             }

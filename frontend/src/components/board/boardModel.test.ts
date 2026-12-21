@@ -25,7 +25,7 @@ describe('assetsToNodes', () => {
       asset('b', { templateType: 'Note', x: 7, y: 8 }),
       asset('c', { templateType: 'FlowChart', x: 9, y: 10 }),
     ], new Set(['b']))
-    expect(nodes.map((n) => [n.id, n.type])).toEqual([['a', 'todo'], ['b', 'note'], ['c', 'flowChart']])
+    expect(nodes.map((n) => [n.id, n.type])).toEqual([['a', 'Todo'], ['b', 'Note'], ['c', 'FlowChart']])
     expect(nodes[0].position).toEqual({ x: 5, y: 6 })
     expect(nodes[0].dragHandle).toBe('.asset-drag-handle')
     expect(nodes[0].data.isDeleting).toBe(false)
