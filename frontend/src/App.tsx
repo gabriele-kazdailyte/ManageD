@@ -8,6 +8,7 @@ import { UserContext, forgetSavedIdentity, toIdentity, type UserIdentity } from 
 import LoginPage from './pages/LoginPage'
 import ServerUnreachablePage from './pages/ServerUnreachablePage'
 import WorkspacesPage from './pages/WorkspacesPage'
+import TablePage from './pages/TablePage'
 import { WorkspaceListProvider } from './context/WorkspaceListContext'
 
 // The workspace page pulls in React Flow, the largest dependency. Loading it on demand keeps the login page and
@@ -105,6 +106,7 @@ function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<WorkspacesPage />} />
+            <Route path="/table" element={<TablePage />} />
             <Route
               path="/workspaces/:workspaceId"
               element={
