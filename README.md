@@ -1,5 +1,8 @@
 # ManageD
 
+- **Live app:** [my-managed.dev](https://my-managed.dev)
+- **Demo video:** *YouTube link coming before the final presentation*
+
 ## Team Members
 
 - Daugirdas Pelanis (TL): `VidilistGames`
@@ -10,11 +13,11 @@
 
 ## Overview
 
-A real-time, collaborative task management application - a shared sheet where a team can edit tasks together, live, the same way people co-edit a Google Doc. It is a manager's dream: especially suitable for task allocation, planning and observing progress.
+A real-time, collaborative task management application - a shared board where a team plans together, live, the same way people co-edit a Google Doc. It is a manager's dream: especially suitable for task allocation, planning and observing progress.
 
 ## Why ManageD?
 
-A **sheet** (board) contains **tasks**. Multiple users can open and edit the same sheet simultaneously - moving tasks, editing fields, adding subtasks - and observing each other's changes propagate live. Every change is tracked, and the system runs its own background logic for recurring work and due dates rather than relying on someone to check in manually.
+A **workspace** is a board of **cards**: to-do lists with deadlines, Markdown sticky notes and flow charts. Everyone in the workspace can open the same board at once, move and edit cards, tick off items, and see each other's changes and who is online as they happen. Every deadline gets a status (done on time, done late, overdue or still pending), and a calendar shows them all by month, so a manager sees at a glance what is behind schedule without asking around in chats or opening spreadsheets.
 
 ## End User Description
 
@@ -43,7 +46,7 @@ Building on the stable core: live collaboration, richer cards, and a real board.
 
 **Live collaboration**
 - **Real-time sync**: everyone in a workspace sees cards being created, edited, moved and deleted as it happens.
-- **Presence**: an *Online* list shows who else has the workspace open. If the connection drops, a banner says so, and the app reconnects and reloads the workspace on its own.
+- **Presence**: an *Online* list shows who else has the workspace open. If the connection drops, a banner says so, and the app reconnects and reloads the workspace on its own. *(Shown as avatars in the Final version's top bar, see below.)*
 - **Conflict resolution**: edits made at the same time are merged field by field. Edits to different fields both survive, the last write wins on the same field, and deleting an item beats editing it. The server handles changes to one card one at a time, so none get lost.
 
 **Cards**
@@ -59,34 +62,43 @@ Building on the stable core: live collaboration, richer cards, and a real board.
 **Accounts & members**
 - **Accounts**: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored as salted hashes, and login and sign-up are rate limited. Logging in starts a session (an HttpOnly cookie, valid for 7 days of inactivity), and every request after that is checked against it on the server, so nobody can act as someone else by sending their ID. If the session ends, for example after logging out in another tab, the app goes back to the login screen. The profile button at the bottom of the sidebar shows display name, `@username` and user ID, and has *Log out*.
 - **Workspace access**: only members can open a workspace and see its members. Whoever creates a workspace owns it, and only the owner can add members or delete it; the server refuses anyone else, and the app shows them an *Owner* badge instead of those buttons. To non-members a workspace looks the same as one that doesn't exist.
-- **Add members by username**: in a workspace's *Members* panel, type a teammate's username to add them, capitals don't matter. No more copying user IDs around.
-
-**Not in Beta** (moved to the Final version): recurring tasks, an activity feed / audit log, showing *where* in the sheet other people are working, and a background service that changes task statuses by itself. For now, whether an item is overdue is worked out when it is shown.
+- **Add members by username**: in a workspace's *Members* panel, type a teammate's username to add them, capitals don't matter. No more copying user IDs around. *(Moved into the Final version's Share menu, see below.)*
 
 ### Final Version
-Tying the system together and extending it beyond the app itself.
+A finished, polished product: a third card type, a full redesign, and an app that runs online and reports its own health.
 
-- **Notifications**: a background service that watches for due dates and mentions, and delivers in-app or email alerts.
-- **Import / export**: bring data in or take it out via CSV, Excel, or JSON.
-- **Recurring tasks**: tasks that regenerate on a schedule (weekly, custom), handled by a background service.
-- **Automatic status transitions**: tasks flip states (e.g. to overdue) on their own, based on due dates.
-- **Activity feed / audit log**: a full, immutable history of every change: who did what, when, and what changed.
-- **Presence locations**: see *where* in the sheet other people are viewing or editing, not just that they're online.
+**Flow charts**
+- **A third card type**: draw rectangles, ovals, decisions and triangles, connect them with lines and arrows, and give shapes and text their own colours. Shapes move with the mouse or the arrow keys and resize from their corners.
+- **Editor**: opens zoomed to the chart's content, saves by itself shortly after each change, and shows everyone's changes live. The card on the board shows a preview of the chart.
+
+**New design**
+- **Home**: a greeting, every workspace as a card, and a *New workspace* card to create one. Only the owner sees *Delete*.
+- **Sidebar**: *Home*, *Board* and *Calendar*, plus every workspace. It collapses to an icon rail, and is always the rail on small screens.
+- **Workspace top bar**: the workspace name, the card tools (drag one onto the board, or click it), who is online as avatars, and *Share*, which lists the members with the owner marked and lets the owner add people by username.
+- **Board and cards**: a dotted board, a coloured minimap, progress bars on to-do lists, and a date button on each item. An empty board offers a button for each card type.
+- **Calendar**: tasks show as chips in their list's colour with a status dot, with *+N more* when a day is full.
+- **Login and errors**: redesigned login and sign-up with errors next to each field, and clear screens when the server can't be reached.
+
+**Online and observable**
+- **Hosted**: the app runs on Azure App Service at [my-managed.dev](https://my-managed.dev). Every push to `main` is tested, deployed and health-checked automatically (see [docs/deployment.md](docs/deployment.md)).
+- **Health and metrics**: `/health/live` and `/health/ready` endpoints, OpenTelemetry metrics (requests, errors, durations, plus our own: open board connections and saved card edits), and logs of key actions. A Grafana dashboard and alert watch the live site (see *Monitoring* below).
+- **Security**: security headers on every response (Content-Security-Policy, HSTS, X-Frame-Options and more), rate-limited login and sign-up, and Dependabot checking our dependencies every week.
+
+**Not built**: notifications, import / export, recurring tasks, server-side status changes, an activity log, and showing *where* on the board others are working were planned at the start, but we chose to finish and polish the core instead. Whether an item is overdue is worked out when it is shown.
 
 ## Getting Started
 
-**Requirements:** .NET 10, Node 24
+**Requirements:** .NET 10, Node 22 or newer (CI uses Node 22)
 
-Backend and frontent must be run simultaneously in separate terminals.
+Backend and frontend must be run simultaneously in separate terminals.
 
 ### Setup
 
-```bash
-cd backend
-dotnet restore ManageD.slnx
+From the repository root:
 
-cd frontend
-npm install
+```bash
+dotnet restore backend/ManageD.slnx
+npm --prefix frontend install
 ```
 ### Database
 
@@ -245,6 +257,8 @@ Standards are based on the official Microsoft C# coding conventions (https://lea
 - **Avoid hardcoded values**: use named constants or enums instead of hardcoded strings/numbers.
 - **Comments**: explain *why*, not *what*, the code should be self-explanatory for the *what.*
 
+The frontend follows the ESLint rules in `frontend/eslint.config.js` (run `npm --prefix frontend run lint`). Both the backend format check and the frontend lint run in CI.
+
 
 ## Branch Naming
 
@@ -252,8 +266,15 @@ Standards are based on the official Microsoft C# coding conventions (https://lea
 
 ## Continuous Integration
 
-Every pull request targeting `main` runs the **Backend Format Check** GitHub Action (`.github/workflows/backend-format-check.yaml`), which verifies the
-backend code is formatted according to `backend/.editorconfig`. PRs with unformatted code will fail this check and cannot be merged.
+Every pull request targeting `main` runs three GitHub Actions checks. Branch protection on `main` requires all three, so a pull request with a failing check can't be merged.
+
+| Check | Workflow | What it does |
+|---|---|---|
+| **Backend Format Check** | `.github/workflows/backend-format-check.yaml` | `dotnet format --verify-no-changes` against `backend/.editorconfig` |
+| **Backend Tests** | `.github/workflows/backend-tests.yaml` | Runs the backend tests; fails below 80% line or branch coverage |
+| **Frontend Checks** | `.github/workflows/frontend-checks.yaml` | `npm ci`, ESLint, the production build, and the tests; fails below 80% line or branch coverage |
+
+After a merge, **Deploy to Azure** (`.github/workflows/deploy-azure.yaml`) builds, tests and deploys `main` to [my-managed.dev](https://my-managed.dev), then checks `/health/ready`. **Dependabot** (`.github/dependabot.yml`) opens pull requests for dependency updates every week.
 
 **Before pushing**, format your code locally:
 
