@@ -53,4 +53,13 @@ public class ResultTests
         Assert.Equal(ResultStatus.Unauthorized, unauthorized.Status);
         Assert.Equal("wrong", unauthorized.Error);
     }
+
+    [Fact]
+    public void Map_keeps_a_forbidden_status_and_its_message()
+    {
+        var forbidden = Result<int>.Forbidden("owner only").Map(n => n.ToString());
+
+        Assert.Equal(ResultStatus.Forbidden, forbidden.Status);
+        Assert.Equal("owner only", forbidden.Error);
+    }
 }

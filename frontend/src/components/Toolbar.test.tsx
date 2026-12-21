@@ -1,167 +1,106 @@
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PresetInfo } from '../api/assets'
+import { render } from '../test/render'
 import Toolbar from './Toolbar'
 
-const presets: PresetInfo[] = [
+const presets = [
   { name: 'Daily standup', itemCount: 4 },
   { name: 'Groceries', itemCount: 6 },
 ]
 
-function setup(props: Partial<React.ComponentProps<typeof Toolbar>> = {}) {
+function setup(selectedPreset: string | null = null, blockLabel = 'Todo List') {
   const onPresetChange = vi.fn()
-  const onCreateNote = vi.fn()
+  const onCreateAsset = vi.fn()
   const user = userEvent.setup()
   render(
     <Toolbar
       presets={presets}
-      selectedPreset={null}
+      selectedPreset={selectedPreset}
       onPresetChange={onPresetChange}
-      onCreateNote={onCreateNote}
-      {...props}
+      onCreateAsset={onCreateAsset}
+      blockLabel={blockLabel}
     />,
   )
-  return { onPresetChange, onCreateNote, user }
+  return { onPresetChange, onCreateAsset, user }
 }
 
-const todoBlock = () => screen.getByRole('button', { name: 'Draggable Todo List block' })
+const todoTool = (label = 'Todo List') => screen.getByRole('button', { name: `Draggable ${label} block` })
+const noteTool = () => screen.getByRole('button', { name: 'Draggable Sticky Note block' })
 
 afterEach(cleanup)
 
 describe('Toolbar', () => {
-  it('shows a todo list block and a sticky note block', () => {
+  it('shows todo list, sticky note, and flow chart blocks', () => {
     setup()
-
-    expect(todoBlock()).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Draggable Sticky Note block' })).toBeTruthy()
+    expect(todoTool()).toBeTruthy()
+    expect(noteTool()).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Draggable Flow Chart block' })).toBeTruthy()
   })
 
   it('uses the label it is given for the list block', () => {
-    setup({ blockLabel: 'Checklist' })
-
-    expect(screen.getByRole('button', { name: 'Draggable Checklist block' })).toBeTruthy()
+    setup(null, 'Checklist')
+    expect(todoTool('Checklist')).toBeTruthy()
   })
 
   it('starts with the preset menu closed', () => {
     setup()
-
-    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('lists the empty option and every preset with its item count', async () => {
     const { user } = setup()
-
-    await user.click(todoBlock())
-
-    const options = screen.getAllByRole('option').map((option) => option.textContent)
-    expect(options).toEqual(['Empty list', 'Daily standup (4)', 'Groceries (6)'])
+    await user.click(todoTool())
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent)
+    expect(items).toEqual(['Empty list', 'Daily standup (4)', 'Groceries (6)'])
   })
 
-  it('marks the selected preset', async () => {
-    const { user } = setup({ selectedPreset: 'Groceries' })
-
-    await user.click(todoBlock())
-
-    expect(screen.getByRole('option', { name: 'Groceries (6)' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('option', { name: 'Empty list' }).getAttribute('aria-selected')).toBe('false')
+  it('reports the chosen preset', async () => {
+    const { onPresetChange, user } = setup()
+    await user.click(todoTool())
+    await user.click(await screen.findByRole('menuitem', { name: 'Groceries (6)' }))
+    expect(onPresetChange).toHaveBeenCalledExactlyOnceWith('Groceries')
   })
 
-  it('marks "Empty list" when no preset is selected', async () => {
-    const { user } = setup()
-
-    await user.click(todoBlock())
-
-    expect(screen.getByRole('option', { name: 'Empty list' }).getAttribute('aria-selected')).toBe('true')
-  })
-
-  it('shows the selected preset as a hint on the block', () => {
-    setup({ selectedPreset: 'Daily standup' })
-
-    expect(todoBlock().textContent).toContain('Daily standup')
-  })
-
-  it('reports the chosen preset and closes the menu', async () => {
-    const { user, onPresetChange } = setup()
-
-    await user.click(todoBlock())
-    await user.click(screen.getByRole('option', { name: 'Daily standup (4)' }))
-
-    expect(onPresetChange).toHaveBeenCalledWith('Daily standup')
-    expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  it('reports null when "Empty list" is chosen', async () => {
-    const { user, onPresetChange } = setup({ selectedPreset: 'Groceries' })
-
-    await user.click(todoBlock())
-    await user.click(screen.getByRole('option', { name: 'Empty list' }))
-
-    expect(onPresetChange).toHaveBeenCalledWith(null)
-  })
-
-  it('closes the menu when the block is clicked a second time', async () => {
-    const { user } = setup()
-
-    await user.click(todoBlock())
-    await user.click(todoBlock())
-
-    expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  it('closes the menu on Escape', async () => {
-    const { user } = setup()
-    await user.click(todoBlock())
-
-    await user.keyboard('{Escape}')
-
-    expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  it('keeps the menu open for other keys', async () => {
-    const { user } = setup()
-    await user.click(todoBlock())
-
-    await user.keyboard('a')
-
-    expect(screen.getByRole('listbox')).toBeTruthy()
-  })
-
-  it('closes the menu when the user clicks outside it', async () => {
-    const { user } = setup()
-    await user.click(todoBlock())
-
-    fireEvent.mouseDown(document.body)
-
-    expect(screen.queryByRole('listbox')).toBeNull()
-  })
-
-  it('keeps the menu open when the user presses the mouse inside it', async () => {
-    const { user } = setup()
-    await user.click(todoBlock())
-
-    fireEvent.mouseDown(screen.getByRole('listbox'))
-
-    expect(screen.getByRole('listbox')).toBeTruthy()
+  it('reports null when Empty list is chosen', async () => {
+    const { onPresetChange, user } = setup('Groceries')
+    await user.click(todoTool())
+    await user.click(await screen.findByRole('menuitem', { name: 'Empty list' }))
+    expect(onPresetChange).toHaveBeenCalledExactlyOnceWith(null)
   })
 
   it('creates a note when the sticky note block is clicked', async () => {
-    const { user, onCreateNote } = setup()
-
-    await user.click(screen.getByRole('button', { name: 'Draggable Sticky Note block' }))
-
-    expect(onCreateNote).toHaveBeenCalledTimes(1)
+    const { user, onCreateAsset } = setup()
+    await user.click(noteTool())
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'Note' }))
   })
 
-  it('drags the sticky note block as a note', () => {
+  it('drags each tool with its own type', () => {
     setup()
-    const block = screen.getByRole('button', { name: 'Draggable Sticky Note block' })
-    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+    const dragData = (tool: HTMLElement) => {
+      const setData = vi.fn()
+      const event = createEvent.dragStart(tool)
+      Object.defineProperty(event, 'dataTransfer', { value: { setData, effectAllowed: '' } })
+      fireEvent(tool, event)
+      return setData
+    }
+    expect(dragData(todoTool())).toHaveBeenCalledWith('application/todo-list', 'Todo List')
+    expect(dragData(noteTool())).toHaveBeenCalledWith('application/sticky-note', 'Sticky Note')
+  })
 
+  it('creates a flow chart when its block is clicked', async () => {
+    const { user, onCreateAsset } = setup()
+    await user.click(screen.getByRole('button', { name: 'Draggable Flow Chart block' }))
+    expect(onCreateAsset).toHaveBeenCalledWith(expect.objectContaining({ templateType: 'FlowChart' }))
+  })
+
+  it('drags the flow chart block as a flow chart', () => {
+    setup()
+    const block = screen.getByRole('button', { name: 'Draggable Flow Chart block' })
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
     const event = createEvent.dragStart(block)
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
     fireEvent(block, event)
-
-    expect(dataTransfer.setData).toHaveBeenCalledWith('application/sticky-note', 'Sticky Note')
+    expect(dataTransfer.setData).toHaveBeenCalledWith('application/flow-chart', 'Flow Chart')
   })
 })

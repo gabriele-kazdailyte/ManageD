@@ -40,9 +40,11 @@ public class WorkspaceHub : Hub
         await base.OnConnectedAsync();
     }
 
-    public async Task<WorkspaceState> JoinWorkspace(Guid workspaceId, Guid userId)
+    // Joins as the logged-in user: the client doesn't say who it is, so it can't join as someone else.
+    public async Task<WorkspaceState> JoinWorkspace(Guid workspaceId)
     {
         var cancellationToken = Context.ConnectionAborted;
+        var userId = CurrentUserId;
 
         if (!await _workspaceService.IsMemberAsync(workspaceId, userId, cancellationToken))
         {
@@ -77,14 +79,14 @@ public class WorkspaceHub : Hub
         }
     }
 
-    public Task CreateAsset(Guid workspaceId, string title, TemplateType? templateType, string? presetName)
+    public Task<Guid> CreateAsset(Guid workspaceId, string title, TemplateType? templateType, string? presetName)
     {
         return CreateAssetAt(workspaceId, title, templateType, presetName, null, null);
     }
 
     // SignalR matches hub methods by name and exact argument count (no optional parameters, no overloads),
     // so the position can't be added to CreateAsset without breaking clients that still send four arguments.
-    public async Task CreateAssetAt(Guid workspaceId, string title, TemplateType? templateType, string? presetName, float? x, float? y)
+    public async Task<Guid> CreateAssetAt(Guid workspaceId, string title, TemplateType? templateType, string? presetName, float? x, float? y)
     {
         EnsureJoined(workspaceId);
 
@@ -106,9 +108,9 @@ public class WorkspaceHub : Hub
         IReadOnlyList<string>? initialItems = null;
         if (presetName is not null)
         {
-            if (templateType == TemplateType.Note)
+            if (!TemplateTypeDefinition.For(templateType ?? TemplateType.Todo).SupportsPresets)
             {
-                throw new InvalidRequestException("Sticky notes can't be filled from a to-do preset.");
+                throw new InvalidRequestException("Sticky notes and flow charts can't be filled from a to-do preset.");
             }
 
             var preset = await _presets.FindAsync(presetName, Context.ConnectionAborted)
@@ -126,6 +128,7 @@ public class WorkspaceHub : Hub
             Context.ConnectionAborted);
 
         await Clients.Group(GroupName(workspaceId)).SendAsync("AssetCreated", new AssetCreatedEvent(asset));
+        return asset.Id;
     }
 
     public async Task UpdateAsset(Guid assetId, AssetDelta delta)
@@ -186,6 +189,13 @@ public class WorkspaceHub : Hub
             throw new HubException("You have not joined this workspace.");
         }
     }
+
+    // The login policy only lets connections with a session in, and SignalR fills UserIdentifier from the session's
+    // NameIdentifier claim. The cookie is checked once, when the connection opens.
+    private Guid CurrentUserId =>
+        Guid.TryParse(Context.UserIdentifier, out var userId)
+            ? userId
+            : throw new HubException("You are not logged in.");
 
     private static string GroupName(Guid workspaceId)
     {

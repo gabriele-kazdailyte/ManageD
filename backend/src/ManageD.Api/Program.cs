@@ -39,7 +39,11 @@ builder.Services.AddSessionCookie();
 builder.Services.AddSingleton<IPresetCatalog, PresetCatalog>();
 builder.Services.AddSingleton<IAssetLocks, AssetLocks>();
 
-builder.Services.AddSignalR(options => options.AddFilter<DomainExceptionHubFilter>())
+builder.Services.AddSignalR(options =>
+    {
+        options.MaximumReceiveMessageSize = 256 * 1024;
+        options.AddFilter<DomainExceptionHubFilter>();
+    })
     .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(
         new JsonStringEnumConverter(allowIntegerValues: false)));
 
@@ -70,7 +74,7 @@ else
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 if (!app.Environment.IsDevelopment())
@@ -105,14 +109,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
+// Everything needs a login by default (SessionCookie). The health checks are for the host's probes, and the
+// frontend's pages must load before anyone can log in, so those stay open.
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") })
+    .AllowAnonymous();
 app.MapControllers();
 app.MapHub<WorkspaceHub>("/hubs/workspace");
 
 // Client-side routes (e.g. /workspaces/{id}) load the frontend, but unknown API paths stay a 404.
-app.MapFallback("/api/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 await app.RunAsync();
 

@@ -1,125 +1,117 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useMatch, useNavigate } from 'react-router-dom'
-import { useUser } from '../context/UserContext'
+import { useState } from 'react'
+import { Link, useMatch } from 'react-router-dom'
+import { useMediaQuery } from '@mantine/hooks'
+import { ActionIcon, Tooltip } from '@mantine/core'
+import { IconCalendar, IconChevronsLeft, IconChevronsRight, IconHome2, IconLayoutBoard } from '@tabler/icons-react'
+import { useView, type WorkspaceView } from '../context/ViewContext'
 import { useWorkspaceList } from '../context/WorkspaceListContext'
 import { WS_TILES, iconLetter } from '../workspaceStyle'
 import ProfileMenu from './ProfileMenu'
 import './Sidebar.css'
 
-function Sidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCollapsed: (collapsed: boolean) => void }) {
-  const [workspaceName, setWorkspaceName] = useState('')
-  const [isCreating, setIsCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
-  const { identity } = useUser()
-  const { workspaces, reload } = useWorkspaceList()
-  const navigate = useNavigate()
-  const workspaceMatch = useMatch('/workspaces/:workspaceId')
-  const activeId = workspaceMatch?.params.workspaceId
+const VIEWS: { value: WorkspaceView; label: string; icon: React.ReactNode }[] = [
+  { value: 'board', label: 'Board', icon: <IconLayoutBoard size={18} stroke={1.75} /> },
+  { value: 'calendar', label: 'Calendar', icon: <IconCalendar size={18} stroke={1.75} /> },
+]
 
-  const handleCreateWorkspace = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const name = workspaceName.trim()
-
-    if (!name) {
-      setCreateError('Enter a workspace name.')
-      return
-    }
-
-    setIsCreating(true)
-    setCreateError(null)
-
-    try {
-      const response = await fetch('/api/workspaces', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, creatorUserId: identity.userId }),
-      })
-
-      if (!response.ok) {
-        throw new Error(`Could not create workspace (HTTP ${response.status}).`)
-      }
-
-      const workspace = (await response.json()) as { id: string }
-      setWorkspaceName('')
-      reload()
-      navigate(`/workspaces/${encodeURIComponent(workspace.id)}`)
-    } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Could not create workspace.')
-    } finally {
-      setIsCreating(false)
-    }
-  }
+function Sidebar() {
+  const { workspaces } = useWorkspaceList()
+  const { view, setView } = useView()
+  const activeId = useMatch('/workspaces/:workspaceId')?.params.workspaceId
+  const onHome = useMatch({ path: '/', end: true })
+  const [userCollapsed, setUserCollapsed] = useState(false)
+  // On a small screen the sidebar is always the icon rail.
+  const isSmall = useMediaQuery('(max-width: 900px)') ?? false
+  const collapsed = isSmall || userCollapsed
 
   return (
-    <aside className={`sidebar ${collapsed ? 'sidebar--collapsed' : ''}`}>
+    <aside className="sidebar" data-collapsed={collapsed ? '' : undefined} aria-label="Workspaces">
       <div className="sidebar__header">
-        {!collapsed && <h2 className="sidebar__title">Workspaces</h2>}
-        <button
-          type="button"
-          className="sidebar__toggle"
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          {collapsed ? '›' : '‹'}
-        </button>
+        {collapsed ? null : <h2 className="sidebar__title">Workspaces</h2>}
+        <Tooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} position="right" openDelay={300}>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            size="md"
+            className="sidebar__toggle"
+            onClick={() => setUserCollapsed(!userCollapsed)}
+            disabled={isSmall}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? <IconChevronsRight size={16} /> : <IconChevronsLeft size={16} />}
+          </ActionIcon>
+        </Tooltip>
       </div>
-      {!collapsed ? (
-        <div className="sidebar__content">
-          {activeId ? (
-            <Link className="sidebar__back" to="/" aria-label="Back to main menu">
-              <span aria-hidden="true">←</span>
-              <span className="sidebar__back-label">Main menu</span>
-            </Link>
-          ) : null}
 
-          {!activeId ? (
-            <form className="sidebar__workspace-form" onSubmit={handleCreateWorkspace}>
-              <label htmlFor="sidebarWorkspaceName">Create a workspace</label>
-              <input
-                id="sidebarWorkspaceName"
-                type="text"
-                value={workspaceName}
-                onChange={(event) => setWorkspaceName(event.target.value)}
-                placeholder="Workspace name"
-                maxLength={100}
-                disabled={isCreating}
-              />
-              <button type="submit" disabled={isCreating}>
-                {isCreating ? 'Creating…' : 'Create'}
-              </button>
-              {createError ? <p className="sidebar__error" role="alert">{createError}</p> : null}
-            </form>
-          ) : null}
+      <nav className="sidebar__nav" aria-label="Main">
+        <Tooltip label="Home" position="right" disabled={!collapsed}>
+          <Link
+            className="sidebar__row"
+            to="/"
+            aria-current={onHome ? 'page' : undefined}
+            // The text is hidden when the sidebar is collapsed, so the name goes on the link itself.
+            aria-label={collapsed ? 'Home' : undefined}
+          >
+            <span className="sidebar__row-icon"><IconHome2 size={18} stroke={1.75} /></span>
+            <span className="sidebar__row-name">Home</span>
+          </Link>
+        </Tooltip>
 
-          <div className="sidebar__list-heading">
-            <span>All workspaces</span>
-            <span className="sidebar__count">{workspaces.length}</span>
+        {activeId ? (
+          <div className="sidebar__views" role="group" aria-label="Workspace view">
+            {VIEWS.map((item) => (
+              <Tooltip key={item.value} label={item.label} position="right" disabled={!collapsed}>
+                <button
+                  type="button"
+                  className="sidebar__row"
+                  aria-pressed={view === item.value}
+                  aria-label={collapsed ? item.label : undefined}
+                  onClick={() => setView(item.value)}
+                >
+                  <span className="sidebar__row-icon">{item.icon}</span>
+                  <span className="sidebar__row-name">{item.label}</span>
+                </button>
+              </Tooltip>
+            ))}
           </div>
+        ) : null}
 
-          <ul className="sidebar__list">
-            {workspaces.map((workspace, index) => {
-              const tile = WS_TILES[index % WS_TILES.length]
-              const isActive = workspace.id === activeId
-              return (
-                <li key={workspace.id}>
+        <div className="sidebar__list-heading">
+          <span>All workspaces</span>
+          <span className="sidebar__count">{workspaces.length}</span>
+        </div>
+
+        <ul className="sidebar__list">
+          {workspaces.map((workspace, index) => {
+            const tile = WS_TILES[index % WS_TILES.length]
+            const isActive = workspace.id === activeId
+            return (
+              <li key={workspace.id}>
+                <Tooltip
+                  label={workspace.name}
+                  position="right"
+                  openDelay={150}
+                  events={{ hover: true, focus: true, touch: true }}
+                >
                   <Link
-                    className={isActive ? 'sidebar__ws sidebar__ws--active' : 'sidebar__ws'}
+                    className="sidebar__row"
                     to={`/workspaces/${encodeURIComponent(workspace.id)}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={collapsed ? workspace.name : undefined}
                   >
-                    <span
-                      className="sidebar__ws-icon"
-                      style={{ background: tile.bg, color: tile.fg }}
-                      aria-hidden="true"
-                    >
+                    <span className="sidebar__ws-icon" style={{ background: tile.bg, color: tile.fg }} aria-hidden="true">
                       {iconLetter(workspace.name)}
                     </span>
-                    <span className="sidebar__ws-name">{workspace.name}</span>
+                    <span className="sidebar__row-name">{workspace.name}</span>
                   </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ) : null}
+                </Tooltip>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
+
       <div className="sidebar__footer">
         <ProfileMenu compact={collapsed} />
       </div>

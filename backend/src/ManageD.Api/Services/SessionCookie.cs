@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ManageD.Api.Services;
 
@@ -39,6 +40,10 @@ public static class SessionCookie
                 };
             });
 
-        return services.AddAuthorization();
+        // Every endpoint and the hub need a logged-in user unless marked [AllowAnonymous] or .AllowAnonymous(),
+        // so a new endpoint is protected by default instead of open by mistake.
+        return services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .Build());
     }
 }

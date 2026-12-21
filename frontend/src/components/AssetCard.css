@@ -1,0 +1,439 @@
+/* The cards on the board: todo lists and sticky notes. */
+.asset-card {
+  --card-bg: #fff;
+  --card-head: #fff;
+  --card-ink: var(--text-h);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--card-bg);
+  border-radius: 22px;
+  box-shadow: 0 1px 0 rgba(28, 43, 43, 0.05), 0 2px 4px rgba(28, 43, 43, 0.04), 0 12px 24px -10px rgba(28, 43, 43, 0.18);
+  overflow: hidden;
+  font-size: var(--t-body);
+  color: var(--text-h);
+}
+
+.asset-card--note {
+  --card-bg: #fdf3c4;
+  --card-head: #fbe9a0;
+  --card-ink: #4a3b00;
+  min-height: 200px;
+}
+
+.asset-node--sized .asset-card--note {
+  min-height: 0;
+}
+
+.asset-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 12px 8px 10px 14px;
+  background: var(--card-head);
+  cursor: grab;
+}
+
+.asset-card--todo .asset-card__head {
+  border-bottom: 1px solid rgba(28, 43, 43, 0.08);
+}
+
+.asset-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  color: var(--accent-hover);
+}
+
+.asset-card--note .asset-card__icon {
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--card-ink);
+}
+
+.asset-card__title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--heading);
+  font-size: var(--t-lead);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--card-ink);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  /* No clamp: a title that is cut off hides content, so it wraps in full. */
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.asset-card__delete {
+  opacity: 0.6;
+  transition: opacity 150ms ease-out;
+}
+
+.asset-card:hover .asset-card__delete,
+.asset-card__delete:focus-visible {
+  opacity: 1;
+}
+
+.asset-card__progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+}
+
+.asset-card__progress .mantine-Progress-root {
+  flex: 1;
+  background: rgba(28, 43, 43, 0.1);
+}
+
+.asset-num {
+  font-size: var(--t-cap);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.asset-card__empty {
+  margin: 0;
+  padding: 4px 16px 10px;
+  font-size: var(--t-body);
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+.asset-items {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.asset-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 4px 5px 0;
+  border-radius: 8px;
+}
+
+.asset-item:hover {
+  background: rgba(28, 43, 43, 0.04);
+}
+
+.asset-item--dragged {
+  opacity: 0.4;
+}
+
+.asset-item--over {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.asset-item__handle {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.asset-item:hover .asset-item__handle,
+.asset-item__handle:focus-visible {
+  opacity: 1;
+}
+
+.asset-item__handle:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 1px;
+}
+
+.asset-item__check {
+  flex: 0 0 auto;
+  padding-top: 3px;
+}
+
+.asset-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.asset-item__text {
+  width: 100%;
+  padding: 1px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--t-body);
+  line-height: 1.45;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  resize: none;
+  outline: none;
+}
+
+.asset-item__text:focus-visible {
+  box-shadow: 0 0 0 2px rgba(56, 128, 135, 0.35);
+}
+
+.asset-item[data-done] .asset-item__text {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(28, 43, 43, 0.25);
+}
+
+.asset-item__remove {
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.asset-item:hover .asset-item__remove,
+.asset-item__remove:focus-visible {
+  opacity: 1;
+}
+
+.asset-due {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin-left: -4px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(28, 43, 43, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-cap);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.asset-due::before {
+  content: '';
+  position: absolute;
+  inset: -6px -3px;
+}
+
+.asset-due[data-status='none'] {
+  opacity: 0;
+}
+
+.asset-item:hover .asset-due[data-status='none'],
+.asset-due[data-status='none']:focus-visible {
+  opacity: 1;
+}
+
+.asset-due:hover {
+  background: rgba(28, 43, 43, 0.1);
+}
+
+.asset-due:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 1px;
+}
+
+.asset-due__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a1a1aa;
+}
+
+.asset-due[data-status='pending'] .asset-due__dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px #a1a1aa;
+}
+
+.asset-due[data-status='missed'] {
+  color: var(--danger-text);
+}
+
+.asset-due[data-status='missed'] .asset-due__dot {
+  background: var(--danger);
+}
+
+.asset-due[data-status='on-time'] .asset-due__dot {
+  background: #22c55e;
+}
+
+.asset-due[data-status='late'] .asset-due__dot {
+  background: #f59e0b;
+}
+
+.asset-linkbtn {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-cap);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.asset-card__add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 36px;
+  margin: 4px 10px 12px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(28, 43, 43, 0.04);
+  color: var(--text);
+}
+
+.asset-card__add:focus-within {
+  background: rgba(28, 43, 43, 0.07);
+  color: var(--text-h);
+}
+
+.asset-card__add input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--t-body);
+  outline: none;
+}
+
+.asset-card__add input::placeholder {
+  color: var(--text);
+}
+
+/* Notes */
+.note-preview,
+.note-input {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  font-size: var(--t-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  color: var(--card-ink);
+}
+
+.asset-node--sized .note-preview,
+.asset-node--sized .note-input {
+  overflow-y: auto;
+}
+
+.note-preview > :first-child {
+  margin-top: 0;
+}
+
+.note-preview p,
+.note-preview ul,
+.note-preview ol,
+.note-preview blockquote,
+.note-preview pre {
+  margin: 0 0 8px;
+}
+
+.note-preview h1,
+.note-preview h2,
+.note-preview h3 {
+  margin: 0 0 6px;
+  font-family: var(--heading);
+  font-size: var(--t-lead);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.note-preview ul,
+.note-preview ol {
+  padding-left: 20px;
+}
+
+.note-preview blockquote {
+  padding-left: 10px;
+  border-left: 3px solid rgba(28, 43, 43, 0.15);
+}
+
+.note-preview code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(28, 43, 43, 0.07);
+  font-size: var(--t-cap);
+}
+
+.note-preview pre {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(28, 43, 43, 0.07);
+  overflow-x: auto;
+}
+
+.note-preview pre code {
+  padding: 0;
+  background: none;
+}
+
+.note-input {
+  width: 100%;
+  min-height: 140px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+}
+
+.note-status {
+  margin: 0;
+  flex: 0 0 auto;
+  padding: 0 16px 12px;
+  font-size: var(--t-cap);
+  color: color-mix(in srgb, var(--card-ink) 72%, transparent);
+}
+
+@media (hover: none) {
+  .asset-item__handle,
+  .asset-item__remove,
+  .asset-due[data-status='none'] {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asset-card *,
+  .asset-card *::before {
+    transition: none !important;
+  }
+}

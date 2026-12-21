@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, Checkbox, Modal, Text } from '@mantine/core'
+import { IconChecklist, IconNote } from '@tabler/icons-react'
 import { useParams } from 'react-router-dom'
 import { loadPresets, type AssetDelta, type AssetSnapshot, type PresetInfo } from '../api/assets'
-import Toolbar from '../components/Toolbar'
 import Board from '../components/board/Board'
 import type { BoardPoint, BoardView } from '../components/board/boardModel'
 import CalendarView from '../components/CalendarView'
-import MembersPanel from '../components/MembersPanel'
-import OnlineViewers from '../components/OnlineViewers'
+import StatusBanner from '../components/StatusBanner'
+import WorkspaceTopBar from '../components/WorkspaceTopBar'
 import { useWorkspace } from '../context/WorkspaceContext'
 import { WorkspaceProvider } from '../context/WorkspaceProvider'
-import '../components/DeleteConfirmation.css'
+import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from '../components/assetRegistry'
+import { useView } from '../context/ViewContext'
 import './WorkspacePage.css'
 
 type WorkspaceBoardProps = {
@@ -34,16 +36,16 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   const [confirmFutureDeletes, setConfirmFutureDeletes] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const boardViewRef = useRef<BoardView | null>(null)
-  const dialogRef = useRef<HTMLElement>(null)
-  const cancelButtonRef = useRef<HTMLButtonElement>(null)
-  const confirmButtonRef = useRef<HTMLButtonElement>(null)
-  const checkboxRef = useRef<HTMLInputElement>(null)
-  const deleteTriggerRef = useRef<HTMLElement | null>(null)
   const [presets, setPresets] = useState<PresetInfo[]>([])
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
-  const [activeView, setActiveView] = useState<'board' | 'calendar'>('board')
+  const [openEditorAssetId, setOpenEditorAssetId] = useState<string | null>(null)
+  const { view: activeView } = useView()
 
   const assetToDelete = deleteTargetId ? assets.find((asset) => asset.id === deleteTargetId) ?? null : null
+
+  const handleEditorOpened = useCallback((assetId: string) => {
+    setOpenEditorAssetId((current) => current === assetId ? null : current)
+  }, [])
 
   const statusMessage =
     connectionStatus === 'reconnecting'
@@ -53,96 +55,24 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
         : null
 
   useEffect(() => {
-    if (assetToDelete) {
-      cancelButtonRef.current?.focus()
-    } else if (deleteTriggerRef.current?.isConnected) {
-      deleteTriggerRef.current.focus()
-    }
-  }, [assetToDelete])
-
-  useEffect(() => {
-    if (!assetToDelete) {
-      return
-    }
-
-    const handleDialogKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (!deletingIds.has(assetToDelete.id)) {
-          event.preventDefault()
-          setDeleteTargetId(null)
-          setDeleteError(null)
-        }
-        return
-      }
-
-      if (event.key !== 'Tab') {
-        return
-      }
-
-      const focusableElements = [
-        cancelButtonRef.current,
-        checkboxRef.current,
-        confirmButtonRef.current,
-      ].filter(
-        (element): element is HTMLButtonElement | HTMLInputElement =>
-          element !== null && !element.disabled,
-      )
-      const dialog = dialogRef.current
-      if (focusableElements.length === 0) {
-        event.preventDefault()
-        dialog?.focus()
-        return
-      }
-
-      const firstElement = focusableElements[0]
-      const lastElement = focusableElements[focusableElements.length - 1]
-      const activeElement = document.activeElement
-      if (activeElement === dialog || !dialog?.contains(activeElement)) {
-        event.preventDefault()
-        const targetElement = event.shiftKey ? lastElement : firstElement
-        targetElement.focus()
-      } else if (event.shiftKey && activeElement === firstElement) {
-        event.preventDefault()
-        lastElement.focus()
-      } else if (!event.shiftKey && activeElement === lastElement) {
-        event.preventDefault()
-        firstElement.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleDialogKeyDown)
-    return () => document.removeEventListener('keydown', handleDialogKeyDown)
-  }, [assetToDelete, deletingIds])
-
-  useEffect(() => {
     const controller = new AbortController()
-
     loadPresets(controller.signal)
       .then(setPresets)
       .catch(() => {
-        if (!controller.signal.aborted) {
-          setPresets([])
-        }
+        if (!controller.signal.aborted) setPresets([])
       })
-
     return () => controller.abort()
   }, [])
 
   const handleDrop = async (event: React.DragEvent<HTMLElement>, position: BoardPoint) => {
     event.preventDefault()
-
-    // dataTransfer can only be read while the drop event is being handled, so before any await.
-    const todoLabel = event.dataTransfer.getData('application/todo-list')
-    const noteLabel = event.dataTransfer.getData('application/sticky-note')
-    const templateType = noteLabel ? 'Note' : 'Todo'
-    const label = noteLabel || todoLabel
-    if (!label) {
-      return
-    }
-
+    const draggedType = ASSET_CARD_REGISTRY
+      .map((definition) => ({ definition, label: event.dataTransfer.getData(definition.dragMime) }))
+      .find(({ label }) => Boolean(label))
+    if (!draggedType) return
+    const { definition, label } = draggedType
     try {
-      // The new asset shows up when the server's AssetCreated event arrives.
-      await createAsset(label, templateType === 'Todo' ? selectedPreset : null, templateType, position)
+      await createAsset(label, definition.supportsPresets ? selectedPreset : null, definition.templateType, position)
       setActionError(null)
     } catch (createError) {
       setActionError(createError instanceof Error ? createError.message : 'Could not create the asset.')
@@ -151,20 +81,15 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
 
   const handleDelete = async (assetId: string, showDialogError = false) => {
     setDeletingIds((current) => new Set(current).add(assetId))
-
     try {
-      // The asset disappears when the server's AssetDeleted event arrives.
       await deleteAsset(assetId)
       setActionError(null)
       setDeleteError(null)
       return true
     } catch (deleteError) {
       const message = deleteError instanceof Error ? deleteError.message : 'Could not delete the asset.'
-      if (showDialogError) {
-        setDeleteError(message)
-      } else {
-        setActionError(message)
-      }
+      if (showDialogError) setDeleteError(message)
+      else setActionError(message)
       return false
     } finally {
       setDeletingIds((current) => {
@@ -176,7 +101,6 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   }
 
   const handleUpdate = useCallback((asset: AssetSnapshot, delta: AssetDelta) => {
-    // The change is already visible; this only reports a failure (the provider reloads the server's state).
     updateAsset(asset.id, delta)
       .then(() => setActionError(null))
       .catch((updateError: unknown) => {
@@ -184,149 +108,140 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
       })
   }, [updateAsset])
 
+  const handleCreateAsset = useCallback((definition: AssetCardDefinition) => {
+    createAsset(
+      definition.defaultTitle,
+      definition.supportsPresets ? selectedPreset : null,
+      definition.templateType,
+      boardViewRef.current?.getNewCardPosition(),
+    ).then((createdAssetId) => {
+      if (definition.openOnCreate) setOpenEditorAssetId(createdAssetId)
+    }).catch((createError: unknown) => {
+      setActionError(createError instanceof Error
+        ? createError.message
+        : `Could not create the ${definition.toolbarLabel.toLowerCase()}.`)
+    })
+  }, [createAsset, selectedPreset])
+
   const handleRequestDelete = (asset: AssetSnapshot) => {
     if (skipDeleteConfirmation) {
       void handleDelete(asset.id)
       return
     }
-
-    deleteTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setConfirmFutureDeletes(false)
     setDeleteError(null)
     setDeleteTargetId(asset.id)
   }
 
   const handleConfirmDelete = async () => {
-    if (!assetToDelete) {
-      return
-    }
-
+    if (!assetToDelete) return
     const deleted = await handleDelete(assetToDelete.id, true)
     if (deleted) {
-      if (confirmFutureDeletes) {
-        setSkipDeleteConfirmation(true)
-      }
+      if (confirmFutureDeletes) setSkipDeleteConfirmation(true)
       setDeleteTargetId(null)
     }
   }
 
+  const createNote = () => {
+    createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
+      setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
+    )
+  }
+
+  const createTodo = () => {
+    createAsset('Todo List', selectedPreset, 'Todo', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
+      setActionError(createError instanceof Error ? createError.message : 'Could not create the todo list.'),
+    )
+  }
+
+  const shownError = actionError ?? workspaceError ?? statusMessage
+  const errorTone = connectionStatus === 'reconnecting' ? 'warn' : 'error'
+  const isDeleting = assetToDelete ? deletingIds.has(assetToDelete.id) : false
+
   return (
     <>
-      <MembersPanel workspaceId={workspaceId} />
-      <OnlineViewers viewers={viewers} />
-      <nav className="workspace-view-switch" aria-label="Workspace view">
-        <button
-          type="button"
-          className={activeView === 'board' ? 'workspace-view-switch__active' : ''}
-          aria-pressed={activeView === 'board'}
-          onClick={() => setActiveView('board')}
-        >
-          Board
-        </button>
-        <button
-          type="button"
-          className={activeView === 'calendar' ? 'workspace-view-switch__active' : ''}
-          aria-pressed={activeView === 'calendar'}
-          onClick={() => setActiveView('calendar')}
-        >
-          Calendar
-        </button>
-      </nav>
-      <Toolbar
+      <WorkspaceTopBar
+        workspaceId={workspaceId}
+        viewers={viewers}
         presets={presets}
         selectedPreset={selectedPreset}
         onPresetChange={setSelectedPreset}
-        onCreateNote={() => {
-          // At the center of what the viewer is looking at, or the default spot if the board isn't shown
-          createAsset('Sticky Note', null, 'Note', boardViewRef.current?.getNewCardPosition()).catch((createError: unknown) =>
-            setActionError(createError instanceof Error ? createError.message : 'Could not create the sticky note.'),
-          )
-        }}
+        onCreateAsset={handleCreateAsset}
       />
       {activeView === 'calendar' ? (
         <>
-          {actionError ?? workspaceError ?? statusMessage ? (
-            <p className="calendar__error" role="alert">{actionError ?? workspaceError ?? statusMessage}</p>
-          ) : null}
+          <StatusBanner message={shownError} tone={errorTone} />
           <CalendarView assets={assets} />
         </>
       ) : (
-        <Board
-          workspaceId={workspaceId}
-          assets={assets}
-          isLoading={isLoading}
-          error={actionError ?? workspaceError ?? statusMessage}
-          deletingIds={deletingIds}
-          viewRef={boardViewRef}
-          onDrop={handleDrop}
-          onDelete={handleRequestDelete}
-          onUpdate={handleUpdate}
-        />
-      )}
-      {assetToDelete ? (
-        <div className="delete-dialog__backdrop">
-          <section
-            className="delete-dialog"
-            ref={dialogRef}
-            role="alertdialog"
-            tabIndex={-1}
-            aria-modal="true"
-            aria-labelledby="asset-delete-title"
-            aria-describedby="asset-delete-description"
-          >
-            <span className="delete-dialog__icon" aria-hidden="true">!</span>
-            <h2 id="asset-delete-title">Delete item?</h2>
-            <p id="asset-delete-description">
-              Are you sure you want to delete <strong>{assetToDelete.title}</strong>? This action cannot be undone.
-            </p>
-            {deleteError ? <p className="delete-dialog__error" role="alert">{deleteError}</p> : null}
-            <label className="delete-dialog__option">
-              <input
-                ref={checkboxRef}
-                type="checkbox"
-                checked={confirmFutureDeletes}
-                onChange={(event) => setConfirmFutureDeletes(event.target.checked)}
-                disabled={deletingIds.has(assetToDelete.id)}
-              />
-              Don’t ask again for now
-            </label>
-            <div className="delete-dialog__actions">
-              <button
-                type="button"
-                className="delete-dialog__cancel"
-                ref={cancelButtonRef}
-                onClick={() => {
-                  setDeleteTargetId(null)
-                  setDeleteError(null)
-                }}
-                disabled={deletingIds.has(assetToDelete.id)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="delete-dialog__confirm"
-                ref={confirmButtonRef}
-                onClick={handleConfirmDelete}
-                disabled={deletingIds.has(assetToDelete.id)}
-              >
-                {deletingIds.has(assetToDelete.id) ? 'Deleting…' : 'Delete item'}
-              </button>
-            </div>
-          </section>
+        <div className="workspace-stage">
+          <Board
+            workspaceId={workspaceId}
+            assets={assets}
+            isLoading={isLoading}
+            error={shownError}
+            errorTone={errorTone}
+            emptyState={
+              <div className="board-empty">
+                <span className="board-empty__icon" aria-hidden="true">
+                  <IconChecklist size={26} stroke={2} />
+                </span>
+                <h2>Your board is empty</h2>
+                <p>Drag a todo list or a sticky note in from the top bar, or drop one in the middle of the board.</p>
+                <div className="board-empty__actions">
+                  <Button leftSection={<IconChecklist size={16} />} onClick={createTodo}>Add a todo list</Button>
+                  <Button variant="default" leftSection={<IconNote size={16} />} onClick={createNote}>Add a sticky note</Button>
+                </div>
+              </div>
+            }
+            deletingIds={deletingIds}
+            viewRef={boardViewRef}
+            openEditorAssetId={openEditorAssetId}
+            onEditorOpened={handleEditorOpened}
+            onDrop={handleDrop}
+            onDelete={handleRequestDelete}
+            onUpdate={handleUpdate}
+          />
         </div>
-      ) : null}
+      )}
+      <Modal
+        opened={assetToDelete !== null}
+        onClose={() => { setDeleteTargetId(null); setDeleteError(null) }}
+        title="Delete item?"
+        centered
+        size="sm"
+        closeOnClickOutside={false}
+        closeOnEscape={!isDeleting}
+        withCloseButton={false}
+      >
+        <Text size="sm" mb="md">
+          Are you sure you want to delete <strong>{assetToDelete?.title}</strong>? This action cannot be undone.
+        </Text>
+        {deleteError ? <Text size="sm" c="red.7" mb="sm" role="alert">{deleteError}</Text> : null}
+        <Checkbox
+          size="xs"
+          label="Don’t ask again for now"
+          checked={confirmFutureDeletes}
+          onChange={(event) => setConfirmFutureDeletes(event.currentTarget.checked)}
+          disabled={isDeleting}
+          mb="lg"
+        />
+        <div className="workspace-dialog__actions">
+          <Button data-autofocus variant="default" onClick={() => { setDeleteTargetId(null); setDeleteError(null) }} disabled={isDeleting}>
+            Cancel
+          </Button>
+          <Button color="red" onClick={handleConfirmDelete} disabled={isDeleting}>
+            {isDeleting ? 'Deleting…' : 'Delete item'}
+          </Button>
+        </div>
+      </Modal>
     </>
   )
 }
 
 function WorkspacePage() {
   const { workspaceId } = useParams()
-
-  if (!workspaceId) {
-    return null
-  }
-
+  if (!workspaceId) return null
   return (
     <WorkspaceProvider key={workspaceId} workspaceId={workspaceId}>
       <WorkspaceBoard workspaceId={workspaceId} />

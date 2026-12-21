@@ -57,7 +57,8 @@ Building on the stable core: live collaboration, richer cards, and a real board.
 - **Selection**: Shift-drag on the background to select several cards, or Shift/Ctrl-click to add one. Selected cards move together. With one card selected, Delete or Backspace opens the delete confirmation.
 
 **Accounts & members**
-- **Accounts** *(in progress)*: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored as salted hashes, and login and sign-up are rate limited. The profile button at the bottom of the sidebar shows display name, `@username` and user ID (with a *Copy ID* button), and has *Log out*. **Requests after login aren't authenticated yet:** the server still trusts the user ID the browser sends. Logging in now also starts a server-side session cookie, and requiring it on every request is the next step.
+- **Accounts**: create an account with a username, display name and password, log in from any browser, and log out. Usernames are unique regardless of capitals, passwords are stored as salted hashes, and login and sign-up are rate limited. Logging in starts a session (an HttpOnly cookie, valid for 7 days of inactivity), and every request after that is checked against it on the server, so nobody can act as someone else by sending their ID. If the session ends, for example after logging out in another tab, the app goes back to the login screen. The profile button at the bottom of the sidebar shows display name, `@username` and user ID, and has *Log out*.
+- **Workspace access**: only members can open a workspace and see its members. Whoever creates a workspace owns it, and only the owner can add members or delete it; the server refuses anyone else, and the app shows them an *Owner* badge instead of those buttons. To non-members a workspace looks the same as one that doesn't exist.
 - **Add members by username**: in a workspace's *Members* panel, type a teammate's username to add them, capitals don't matter. No more copying user IDs around.
 
 **Not in Beta** (moved to the Final version): recurring tasks, an activity feed / audit log, showing *where* in the sheet other people are working, and a background service that changes task statuses by itself. For now, whether an item is overdue is worked out when it is shown.
@@ -129,6 +130,15 @@ npm run dev
 Frontend runs on `localhost:5173`. The proxy in `frontend/vite.config.ts`
 forwards `/api/*` requests to the .NET backend on `http://localhost:5093`,
 as configured by the backend's HTTP launch profile.
+
+### Frontend design
+
+The UI is built with [Mantine](https://mantine.dev) (components, popovers, dialogs) and plain CSS next to each component.
+
+- `frontend/src/theme.ts`: the Mantine theme: the teal palette, fonts, and the shape and shadow shared by popovers, menus, dialogs and tooltips.
+- `frontend/src/index.css`: the colour variables (`--accent`, `--panel`, `--text-h`, …) and the type scale (`--t-cap`, `--t-body`, `--t-lead`, `--t-title`, `--t-display`). Take sizes from the scale rather than writing new ones.
+- `frontend/src/fonts.css` and `main.tsx`: Inter and Bricolage Grotesque, self-hosted through fontsource.
+- Tests that render Mantine components use `render` from `frontend/src/test/render.tsx`, which adds the provider and turns off dialog animations. `src/test/setup.ts` stubs the browser features jsdom lacks.
 
 ### Monitoring
 

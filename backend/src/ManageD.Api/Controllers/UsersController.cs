@@ -61,6 +61,7 @@ public class UsersController : ApiControllerBase
 
     // Registering also logs the new user in, so the frontend doesn't need a second request.
     [HttpPost]
+    [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Register)]
     public async Task<IActionResult> RegisterAsync(RegisterUserRequest request, CancellationToken cancellationToken)
     {
@@ -76,6 +77,7 @@ public class UsersController : ApiControllerBase
     }
 
     [HttpPost("login")]
+    [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<IActionResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
@@ -91,6 +93,7 @@ public class UsersController : ApiControllerBase
 
     // Works with or without a session, so logging out twice or after the cookie expired isn't an error.
     [HttpPost("logout")]
+    [AllowAnonymous]
     public async Task<IActionResult> LogoutAsync()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -98,15 +101,9 @@ public class UsersController : ApiControllerBase
     }
 
     [HttpGet("me")]
-    [Authorize]
     public async Task<IActionResult> GetCurrentUserAsync(CancellationToken cancellationToken)
     {
-        if (CurrentUserId is not { } userId)
-        {
-            return Unauthorized();
-        }
-
-        var result = await _userService.GetAsync(userId, cancellationToken);
+        var result = await _userService.GetAsync(CurrentUserId, cancellationToken);
 
         // The cookie is still valid but its user was deleted, so the session is over.
         if (result.Status == ResultStatus.NotFound)

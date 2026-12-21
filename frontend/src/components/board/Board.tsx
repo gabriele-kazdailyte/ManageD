@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Skeleton } from '@mantine/core'
 import {
   Background,
   BackgroundVariant,
@@ -22,14 +23,17 @@ import {
   CENTER_ANCHOR,
   DROP_ANCHOR,
   bringToFrontDelta,
+  handleBeforeDelete,
   newCardPosition,
   positionDelta,
   type AssetNode,
   type BoardPoint,
   type BoardView,
 } from './boardModel'
+import StatusBanner from '../StatusBanner'
 import NoteNode from './NoteNode'
 import TodoNode from './TodoNode'
+import FlowChartNode from './FlowChartNode'
 import { loadViewport, saveViewport } from './boardViewport'
 import { MAX_ZOOM, MIN_ZOOM } from './boardCamera'
 import { useBoardCamera } from './useBoardCamera'
@@ -41,47 +45,59 @@ type BoardProps = {
   assets: AssetSnapshot[]
   isLoading: boolean
   error: string | null
+  // How the error banner looks: a connection that should come back by itself gets a spinner.
+  errorTone?: 'error' | 'warn'
+  // Shown in the middle of the board while it has no cards.
+  emptyState?: ReactNode
   deletingIds: ReadonlySet<string>
   // position is where the card should go, in board coordinates
   onDrop: (event: React.DragEvent<HTMLElement>, position: BoardPoint) => void
   viewRef?: RefObject<BoardView | null>
   onDelete: (asset: AssetSnapshot) => void
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void
+  openEditorAssetId?: string | null
+  onEditorOpened?: (assetId: string) => void
 }
 
 const handleDragOver = (event: React.DragEvent<HTMLElement>) => event.preventDefault()
 
 // Defined outside the component so React Flow always sees the same object.
-const nodeTypes: NodeTypes = { todo: TodoNode, note: NoteNode }
+const nodeTypes: NodeTypes = { todo: TodoNode, note: NoteNode, flowChart: FlowChartNode }
 const MULTI_SELECT_KEYS = ['Shift', 'Meta', 'Control']
 const DELETE_KEYS = ['Delete', 'Backspace']
 
 // Hides the "React Flow" link. Allowed by the MIT license; the authors ask commercial users who hide it to consider a Pro subscription.
 const PRO_OPTIONS = { hideAttribution: true }
+const NOOP = () => {}
 
 function Flow({
   workspaceId,
   assets,
   isLoading,
   error,
+  errorTone,
+  emptyState,
   deletingIds,
   onDelete,
   onUpdate,
   onDrop,
   viewRef,
   containerRef,
+  openEditorAssetId = null,
+  onEditorOpened = NOOP,
 }: BoardProps & { containerRef: RefObject<HTMLElement | null> }) {
   useBoardCamera(containerRef)
 
   const [model, setModel] = useState(() => ({
     assets,
     deletingIds,
-    nodes: assetsToNodes(assets, deletingIds),
+    openEditorAssetId,
+    nodes: assetsToNodes(assets, deletingIds, [], openEditorAssetId),
   }))
   let nodes = model.nodes
-  if (model.assets !== assets || model.deletingIds !== deletingIds) {
-    nodes = assetsToNodes(assets, deletingIds, model.nodes)
-    setModel({ assets, deletingIds, nodes })
+  if (model.assets !== assets || model.deletingIds !== deletingIds || model.openEditorAssetId !== openEditorAssetId) {
+    nodes = assetsToNodes(assets, deletingIds, model.nodes, openEditorAssetId)
+    setModel({ assets, deletingIds, openEditorAssetId, nodes })
   }
 
   // The node components get actions through context. Keeping the latest callbacks in refs makes the
@@ -94,8 +110,9 @@ function Flow({
     () => ({
       onDelete: (asset) => latest.current.onDelete(asset),
       onUpdate: (asset, delta) => latest.current.onUpdate(asset, delta),
+      onEditorOpened,
     }),
-    [],
+    [onEditorOpened],
   )
 
   const onNodesChange = useCallback<OnNodesChange<AssetNode>>((changes) => {
@@ -141,10 +158,7 @@ function Flow({
   // card disappears when the server's AssetDeleted event arrives. The dialog handles one card at a time,
   // so with several cards selected the keys do nothing (use the card's × button).
   const onBeforeDelete = useCallback<OnBeforeDelete<AssetNode>>(async ({ nodes: toDelete }) => {
-    if (toDelete.length === 1) {
-      latest.current.onDelete(toDelete[0].data.asset)
-    }
-    return false
+    return handleBeforeDelete(toDelete, latest.current.onDelete)
   }, [])
 
   const { fitView, screenToFlowPosition } = useReactFlow()
@@ -225,10 +239,25 @@ function Flow({
       >
         <Background variant={BackgroundVariant.Dots} gap={22} />
         <Controls />
-        <MiniMap pannable zoomable />
+        <MiniMap
+          pannable
+          zoomable
+          nodeBorderRadius={4}
+          nodeColor={(node) => (node.type === 'note' ? '#fbe9a0' : '#6fb3b8')}
+        />
+        {/* Inside the flow, so a card dropped on this box still lands on the board. And not when something went
+            wrong: a board that failed to load would otherwise look as if its cards were gone. */}
+        {!isLoading && !error && assets.length === 0 && emptyState ? <div className="board__empty">{emptyState}</div> : null}
       </ReactFlow>
-      {error ? <p className="board__error" role="alert">{error}</p> : null}
-      {isLoading ? <div className="board__overlay">Loading…</div> : null}
+      <StatusBanner message={error} tone={errorTone} />
+      {isLoading ? (
+        <div className="board__loading" role="status">
+          <span className="board__sr-only">Loading…</span>
+          <Skeleton height={190} width={260} radius={22} />
+          <Skeleton height={250} width={260} radius={22} mt={36} />
+          <Skeleton height={150} width={260} radius={22} mt={12} />
+        </div>
+      ) : null}
     </BoardActionsContext.Provider>
   )
 }

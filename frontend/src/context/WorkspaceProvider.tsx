@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { HubConnectionState, type HubConnection } from '@microsoft/signalr'
 import type { AssetDelta, AssetSnapshot, TemplateType } from '../api/assets'
+import { reportSessionEnded } from '../api/session'
 import {
   createWorkspaceConnection,
   hubErrorMessage,
+  isUnauthorized,
   type ConnectionStatus,
   type JoinedState,
   type Viewer,
@@ -37,7 +39,8 @@ export function WorkspaceProvider({ workspaceId, children }: WorkspaceProviderPr
       dispatch({ type: 'SYNC_STARTED' })
 
       try {
-        const joined = await connection.invoke<JoinedState>('JoinWorkspace', workspaceId, identity.userId)
+        // The server joins as the logged-in user, taken from the session cookie.
+        const joined = await connection.invoke<JoinedState>('JoinWorkspace', workspaceId)
 
         if (!cancelled && seq === joinSeqRef.current) {
           dispatch({ type: 'STATE_LOADED', assets: joined.assets, viewers: joined.viewers })
@@ -92,11 +95,19 @@ export function WorkspaceProvider({ workspaceId, children }: WorkspaceProviderPr
         setConnectionStatus('connected')
         return join()
       })
-      .catch(() => {
-        if (!cancelled) {
-          setConnectionStatus('disconnected')
-          dispatch({ type: 'SYNC_FAILED', message: 'Could not connect to the server.' })
+      .catch((startError: unknown) => {
+        if (cancelled) {
+          return
         }
+
+        // No session (logged out elsewhere, or it expired): the app shows the login form instead.
+        if (isUnauthorized(startError)) {
+          reportSessionEnded()
+          return
+        }
+
+        setConnectionStatus('disconnected')
+        dispatch({ type: 'SYNC_FAILED', message: 'Could not connect to the server.' })
       })
 
     return () => {
@@ -120,9 +131,9 @@ export function WorkspaceProvider({ workspaceId, children }: WorkspaceProviderPr
 
       try {
         if (position) {
-          await connection.invoke('CreateAssetAt', workspaceId, title, templateType, presetName, position.x, position.y)
+          return await connection.invoke<string>('CreateAssetAt', workspaceId, title, templateType, presetName, position.x, position.y)
         } else {
-          await connection.invoke('CreateAsset', workspaceId, title, templateType, presetName)
+          return await connection.invoke<string>('CreateAsset', workspaceId, title, templateType, presetName)
         }
       } catch (invokeError) {
         throw new Error(hubErrorMessage(invokeError, 'Could not create the asset.'), { cause: invokeError })

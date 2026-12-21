@@ -1,0 +1,144 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 20px;
+  flex: 0 0 auto;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__name {
+  margin: 0;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--heading);
+  font-size: var(--t-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+  border-radius: 6px;
+}
+
+.topbar__name:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+.topbar__divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.topbar__spacer {
+  flex: 1;
+}
+
+.presence {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+}
+
+.presence__avatar {
+  display: inline-flex;
+  margin-left: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+}
+
+.share-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.share-menu__stack {
+  display: inline-flex;
+}
+
+.share-menu__stack > * + * {
+  margin-left: -9px;
+  box-shadow: 0 0 0 2px #fff;
+  border-radius: 50%;
+}
+
+.share-menu__eyebrow {
+  letter-spacing: 0.06em;
+}
+
+.share-menu__list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.share-menu__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-body);
+}
+
+.share-menu__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-menu__you {
+  font-size: var(--t-cap);
+  color: var(--text);
+}
+
+.share-menu__owner {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  font-size: var(--t-cap);
+  font-weight: 600;
+}
+
+.share-menu__form {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .topbar__name {
+    max-width: 180px;
+  }
+}
+
+@media (max-width: 720px) {
+  .presence,
+  .topbar__divider,
+  .share-menu__stack {
+    display: none;
+  }
+
+  .share-menu__label {
+    display: none;
+  }
+
+  .topbar__name {
+    max-width: 120px;
+  }
+}

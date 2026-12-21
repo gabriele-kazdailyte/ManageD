@@ -1,5 +1,7 @@
+import { apiFetch } from './session'
+
 // Mirrors the backend's response records (see docs/api-contract.md).
-export type TemplateType = 'Todo' | 'Note'
+export type TemplateType = 'Todo' | 'Note' | 'FlowChart'
 
 export type TodoItem = {
   id: string
@@ -63,7 +65,7 @@ async function readJson<T>(response: Response, action: string): Promise<T> {
 }
 
 export async function loadPresets(signal?: AbortSignal) {
-  const response = await fetch('/api/assets/presets', { signal })
+  const response = await apiFetch('/api/assets/presets', { signal })
 
   return readJson<PresetInfo[]>(response, 'load presets')
 }
