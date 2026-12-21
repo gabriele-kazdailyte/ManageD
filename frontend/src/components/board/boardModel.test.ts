@@ -146,6 +146,24 @@ describe('size and z-order', () => {
   })
 })
 
+describe('minimum card size', () => {
+  it('raises a card saved smaller than the minimum the caller gives for its type, and leaves a big enough one alone', () => {
+    const [small, big] = assetsToNodes(
+      [asset('a', { templateType: 'FlowChart', sizeX: 100, sizeY: 90 }), asset('b', { templateType: 'FlowChart', sizeX: 500, sizeY: 400 })],
+      new Set(),
+      [],
+      null,
+      (type) => (type === 'FlowChart' ? { width: 280, height: 200 } : { width: 200, height: 160 }),
+    )
+    expect([small.width, small.height]).toEqual([280, 200])
+    expect([big.width, big.height]).toEqual([500, 400])
+  })
+  it('uses the default minimum when the caller gives none', () => {
+    const [node] = assetsToNodes([asset('a', { sizeX: 100, sizeY: 90 })], new Set())
+    expect([node.width, node.height]).toEqual([200, 160])
+  })
+})
+
 describe('newCardPosition', () => {
   it('puts the anchor point at the given point, rounded', () => {
     expect(newCardPosition({ x: 500.4, y: 300.6 }, { x: 130, y: 20 })).toEqual({ x: 370, y: 281 })

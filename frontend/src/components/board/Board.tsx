@@ -33,6 +33,8 @@ import StatusBanner from '../StatusBanner'
 import { ASSET_NODE_TYPES, getAssetCardDefinition } from '../assetRegistry'
 import { loadViewport, saveViewport } from './boardViewport'
 import { MAX_ZOOM, MIN_ZOOM } from './boardCamera'
+
+const minSizeOf = (templateType: AssetSnapshot['templateType']) => getAssetCardDefinition(templateType).minSize
 import { useBoardCamera } from './useBoardCamera'
 import '@xyflow/react/dist/style.css'
 import './Board.css'
@@ -87,11 +89,11 @@ function Flow({
     assets,
     deletingIds,
     openEditorAssetId,
-    nodes: assetsToNodes(assets, deletingIds, [], openEditorAssetId),
+    nodes: assetsToNodes(assets, deletingIds, [], openEditorAssetId, minSizeOf),
   }))
   let nodes = model.nodes
   if (model.assets !== assets || model.deletingIds !== deletingIds || model.openEditorAssetId !== openEditorAssetId) {
-    nodes = assetsToNodes(assets, deletingIds, model.nodes, openEditorAssetId)
+    nodes = assetsToNodes(assets, deletingIds, model.nodes, openEditorAssetId, minSizeOf)
     setModel({ assets, deletingIds, openEditorAssetId, nodes })
   }
 
