@@ -147,15 +147,18 @@ describe('size and z-order', () => {
 })
 
 describe('minimum card size', () => {
-  it('raises a flow chart saved smaller than its minimum, and leaves a big enough one alone', () => {
+  it('raises a card saved smaller than the minimum the caller gives for its type, and leaves a big enough one alone', () => {
     const [small, big] = assetsToNodes(
       [asset('a', { templateType: 'FlowChart', sizeX: 100, sizeY: 90 }), asset('b', { templateType: 'FlowChart', sizeX: 500, sizeY: 400 })],
       new Set(),
+      [],
+      null,
+      (type) => (type === 'FlowChart' ? { width: 280, height: 200 } : { width: 200, height: 160 }),
     )
     expect([small.width, small.height]).toEqual([280, 200])
     expect([big.width, big.height]).toEqual([500, 400])
   })
-  it('keeps the smaller minimum for todo lists and notes', () => {
+  it('uses the default minimum when the caller gives none', () => {
     const [node] = assetsToNodes([asset('a', { sizeX: 100, sizeY: 90 })], new Set())
     expect([node.width, node.height]).toEqual([200, 160])
   })

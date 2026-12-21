@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { ASSET_CARD_REGISTRY, ASSET_NODE_TYPES, getAssetCardDefinition } from './assetRegistry'
 
 describe('asset card registry', () => {
+  it('gives every card type a minimum size, larger for a flow chart', () => {
+    expect(getAssetCardDefinition('Todo').minSize).toEqual({ width: 200, height: 160 })
+    expect(getAssetCardDefinition('FlowChart').minSize).toEqual({ width: 280, height: 200 })
+  })
+
   it('has one entry per card type', () => {
     const types = ASSET_CARD_REGISTRY.map((definition) => definition.templateType)
     expect(types).toEqual(['Todo', 'Note', 'FlowChart'])

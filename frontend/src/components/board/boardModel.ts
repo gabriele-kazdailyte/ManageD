@@ -25,8 +25,8 @@ export const MAX_CARD_SIZE = 1200
 // A flow chart needs room for its preview and for the Edit button beside its title.
 export const MIN_FLOWCHART_WIDTH = 280
 export const MIN_FLOWCHART_HEIGHT = 200
-export const minCardSize = (type: string) =>
-  type === 'FlowChart' ? { width: MIN_FLOWCHART_WIDTH, height: MIN_FLOWCHART_HEIGHT } : { width: MIN_CARD_WIDTH, height: MIN_CARD_HEIGHT }
+export type CardSize = { width: number; height: number }
+const DEFAULT_MIN_SIZE: CardSize = { width: MIN_CARD_WIDTH, height: MIN_CARD_HEIGHT }
 
 const GRID_COLUMNS = 3
 const GRID_SPACING = 280
@@ -55,6 +55,8 @@ export function assetsToNodes(
   deletingIds: ReadonlySet<string>,
   previous: readonly AssetNode[] = [],
   openEditorAssetId: string | null = null,
+  // The smallest a card of this type may be, per type. The registry knows it; passed in because it imports this file.
+  minSizeOf: (templateType: AssetSnapshot['templateType']) => CardSize = () => DEFAULT_MIN_SIZE,
 ): AssetNode[] {
   const slots = fallbackSlots(assets)
   const previousById = new Map(previous.map((node) => [node.id, node]))
@@ -74,7 +76,7 @@ export function assetsToNodes(
 
     // 0 means auto size: no width/height, so the card sizes itself.
     // A saved size below the card's minimum (a flow chart saved smaller than it may be now) is raised to it.
-    const min = minCardSize(type)
+    const min = minSizeOf(type)
     const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? Math.max(asset.sizeX, min.width) : undefined
     const height = isBeingChanged && before ? before.height : asset.sizeY > 0 ? Math.max(asset.sizeY, min.height) : undefined
     const zIndex = asset.zPos
