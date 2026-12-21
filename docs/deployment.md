@@ -31,10 +31,11 @@ Every push to `main` builds the app and deploys it to Azure App Service ([`deplo
    | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
    | `OTEL_EXPORTER_OTLP_ENDPOINT` | your Grafana Cloud OTLP endpoint |
    | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Basic <your value>` |
+   | `OTEL_METRIC_EXPORT_INTERVAL` | `15000` |
 
    `ASPNETCORE_FORWARDEDHEADERS_ENABLED` makes the backend read the user's real address and `https` from Azure's proxy. Without it every user shares one login rate limit, and the session cookie is not marked `Secure`.
 
-   The three `OTEL_` settings send the live site's metrics, traces and logs to Grafana Cloud (see *Monitoring* in the README). They are the same values as in your user secrets. The header value is the Grafana token: keep it only here, never in the repository. Without these settings the app runs the same, it just sends no telemetry.
+   The `OTEL_` settings send the live site's metrics, traces and logs to Grafana Cloud (see *Monitoring* in the README). The first three are the same values as in your user secrets. The header value is the Grafana token: keep it only here, never in the repository. `OTEL_METRIC_EXPORT_INTERVAL` sends metrics every 15 seconds, so the dashboard and the alert, which look at 1-minute windows, always have data. Without these settings the app runs the same, it just sends no telemetry.
 
 4. Web App → **Monitoring → Health check**: enable it with path `/health/ready`.
 5. Web App → **Overview → Download publish profile**.
