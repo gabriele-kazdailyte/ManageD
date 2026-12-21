@@ -57,9 +57,10 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
   },
 ]
 
-export const ASSET_NODE_TYPES: NodeTypes = Object.fromEntries(
-  ASSET_CARD_REGISTRY.map((definition) => [definition.templateType, definition.node]),
-)
+export const ASSET_NODE_TYPES: NodeTypes = {
+  ...Object.fromEntries(ASSET_CARD_REGISTRY.map((definition) => [definition.templateType, definition.node])),
+  default: ASSET_CARD_REGISTRY[0].node,
+}
 
 export function getAssetCardDefinition(templateType: TemplateType): AssetCardDefinition {
   return ASSET_CARD_REGISTRY.find((definition) => definition.templateType === templateType) ?? ASSET_CARD_REGISTRY[0]

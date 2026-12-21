@@ -11,7 +11,11 @@ describe('asset card registry', () => {
     for (const definition of ASSET_CARD_REGISTRY) {
       expect(ASSET_NODE_TYPES[definition.templateType]).toBe(definition.node)
     }
-    expect(Object.keys(ASSET_NODE_TYPES)).toHaveLength(ASSET_CARD_REGISTRY.length)
+    expect(Object.keys(ASSET_NODE_TYPES)).toHaveLength(ASSET_CARD_REGISTRY.length + 1)
+  })
+
+  it('draws a card type the board does not know as the first registered card', () => {
+    expect(ASSET_NODE_TYPES.default).toBe(ASSET_CARD_REGISTRY[0].node)
   })
 
   it('gives every card type its own drag type, so a drop creates the right card', () => {
