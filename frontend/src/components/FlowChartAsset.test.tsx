@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../api/assets'
 import FlowChartAsset from './FlowChartAsset'
@@ -63,6 +63,45 @@ it('opens immediately when created from the flowchart toolbar', async () => {
 
   expect(screen.getByRole('dialog')).toBeTruthy()
   await waitFor(() => expect(onEditorOpened).toHaveBeenCalledExactlyOnceWith(asset.id))
+})
+
+it("shows another user's update after a local save", async () => {
+  vi.useFakeTimers()
+  const onUpdate = vi.fn()
+  const { rerender } = render(
+    <FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+  fireEvent.change(screen.getByLabelText('Shape text'), { target: { value: 'My saved edit' } })
+
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(450)
+  })
+
+  expect(onUpdate).toHaveBeenCalledWith(asset, {
+    noteContent: expect.stringContaining('"text":"My saved edit"'),
+  })
+
+  rerender(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />)
+  expect(within(screen.getByRole('img', { name: 'Flow chart diagram preview' })).getByText('My saved edit')).toBeTruthy()
+
+  const anotherUserUpdate: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [{ id: 'other', type: 'rectangle', text: "Another user's update", x: 100, y: 120 }],
+      lines: [],
+    }),
+  }
+  rerender(
+    <FlowChartAsset asset={anotherUserUpdate} isDeleting={false} onDelete={() => {}} onUpdate={onUpdate} />,
+  )
+
+  const preview = screen.getByRole('img', { name: 'Flow chart diagram preview' })
+  expect(preview.textContent).toContain("Another user's")
+  expect(preview.textContent).toContain('update')
+  expect(within(preview).queryByText('My saved edit')).toBeNull()
 })
 
 it('saves the latest diagram when unmounted before the debounce completes', () => {

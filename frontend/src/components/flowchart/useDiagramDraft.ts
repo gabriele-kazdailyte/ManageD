@@ -31,13 +31,23 @@ export function useDiagramDraft(
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void,
 ) {
   const [draft, setDraft] = useState(() => createDraft(asset.id, asset.noteContent))
-  const [locallySavedContent, setLocallySavedContent] = useState<string | null>(null)
+  const [locallySavedContent, setLocallySavedContent] = useState<{
+    sourceContent: string
+    savedContent: string
+  } | null>(null)
   const pendingSaveRef = useRef<(() => void) | null>(null)
+  if (locallySavedContent !== null && locallySavedContent.sourceContent !== asset.noteContent) {
+    setLocallySavedContent(null)
+  }
+  const keepsLocallySavedDraft =
+    locallySavedContent !== null &&
+    locallySavedContent.sourceContent === asset.noteContent &&
+    locallySavedContent.savedContent === draft.sourceContent
   const currentDraft =
     draft.assetId === asset.id && (
       draft.dirty ||
       draft.sourceContent === asset.noteContent ||
-      locallySavedContent === draft.sourceContent
+      keepsLocallySavedDraft
     )
       ? draft
       : createDraft(asset.id, asset.noteContent)
@@ -72,7 +82,7 @@ export function useDiagramDraft(
           : current)
         return
       }
-      setLocallySavedContent(content)
+      setLocallySavedContent({ sourceContent: asset.noteContent, savedContent: content })
       setDraft((current) => current.assetId === asset.id
         ? { ...current, sourceContent: content, dirty: false }
         : current)
