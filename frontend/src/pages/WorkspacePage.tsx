@@ -143,7 +143,7 @@ function WorkspaceBoard({ workspaceId }: WorkspaceBoardProps) {
   }
 
   const shownError = actionError ?? workspaceError ?? statusMessage
-  const errorTone = connectionStatus === 'reconnecting' ? 'warn' : 'error'
+  const errorTone = shownError === statusMessage && connectionStatus === 'reconnecting' ? 'warn' : 'error'
   const isDeleting = assetToDelete ? deletingIds.has(assetToDelete.id) : false
 
   return (

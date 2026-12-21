@@ -197,6 +197,19 @@ describe('loading and connection', () => {
     expect(screen.getByRole('alert').textContent).toContain('Disconnected from the server.')
   })
 
+  it('shows the reconnecting spinner only for the connection message, not for other errors', async () => {
+    await openPage()
+
+    await hub.change('reconnecting')
+    expect(screen.getByRole('alert').className).toContain('status-banner--warn')
+
+    hub.connection.state = HubConnectionState.Reconnecting
+    drop({ 'application/todo-list': 'Todo List' })
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Not connected to the server.'))
+    expect(screen.getByRole('alert').className).toContain('status-banner--error')
+  })
+
   it('closes the connection when the page is left', async () => {
     const { unmount } = await openPage()
 
