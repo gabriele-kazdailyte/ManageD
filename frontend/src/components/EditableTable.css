@@ -36,8 +36,9 @@
 }
 
 .editable-table__point-label {
-  font-size: 16px;
-  font-weight: 800;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
 }
 
 .editable-table__button {
