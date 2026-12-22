@@ -5,6 +5,7 @@ import {
   TABLE_EDITOR_BORDER,
   TABLE_ROW_ACTION_WIDTH,
   TABLE_RIGHT_EDGE_GUARD,
+  columnNameWidth,
   rowNameWidth,
 } from './tableDimensions'
 
@@ -22,11 +23,13 @@ type EditableTableGridProps = {
   table: EditableTableData
   fontSize: number
   columnWidths: Record<string, number>
+  rowNameWidthOverride: number | null
   rowHeights: Record<string, number>
   columnActions: EditableTableColumnActions
   rowActions: EditableTableRowActions
   onDeleteRow: (rowId: string) => void
-  onBeginColumnResize: (event: React.PointerEvent, columnId: string) => void
+  onBeginColumnResize: (event: React.PointerEvent, columnId: string, startWidth: number) => void
+  onBeginRowNameResize: (event: React.PointerEvent, startWidth: number) => void
   onBeginRowResize: (event: React.PointerEvent, rowId: string) => void
 }
 
@@ -34,14 +37,16 @@ export default function EditableTableGrid({
   table,
   fontSize,
   columnWidths,
+  rowNameWidthOverride,
   rowHeights,
   columnActions,
   rowActions,
   onDeleteRow,
   onBeginColumnResize,
+  onBeginRowNameResize,
   onBeginRowResize,
 }: EditableTableGridProps) {
-  const rowNameColumnWidth = rowNameWidth(table)
+  const rowNameColumnWidth = rowNameWidthOverride ?? rowNameWidth(table)
 
   return (
     <div className="editable-table__scroll">
@@ -50,7 +55,7 @@ export default function EditableTableGrid({
         style={{
           '--table-font-size': `${fontSize}pt`,
           width: table.columns.reduce(
-            (total, column) => total + (columnWidths[column.id] ?? 180),
+            (total, column) => total + (columnWidths[column.id] ?? columnNameWidth(column.name)),
             rowNameColumnWidth + TABLE_ROW_ACTION_WIDTH + TABLE_EDITOR_PADDING + TABLE_EDITOR_BORDER + TABLE_RIGHT_EDGE_GUARD,
           ),
         } as React.CSSProperties}
@@ -61,9 +66,15 @@ export default function EditableTableGrid({
               className="editable-table__row-name-heading"
               aria-label="Row names"
               style={{ width: rowNameColumnWidth }}
-            />
+            >
+              <span
+                className="editable-table__row-name-resizer"
+                onPointerDown={(event) => onBeginRowNameResize(event, rowNameColumnWidth)}
+                aria-hidden="true"
+              />
+            </th>
             {table.columns.map((column) => (
-              <th key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
+              <th key={column.id} style={{ width: columnWidths[column.id] ?? columnNameWidth(column.name) }}>
                 <div className="editable-table__header">
                   <input
                     aria-label={`Column name ${column.name}`}
@@ -82,7 +93,7 @@ export default function EditableTableGrid({
                 </div>
                 <span
                   className="editable-table__column-resizer"
-                  onPointerDown={(event) => onBeginColumnResize(event, column.id)}
+                  onPointerDown={(event) => onBeginColumnResize(event, column.id, columnWidths[column.id] ?? columnNameWidth(column.name))}
                   aria-hidden="true"
                 />
               </th>
@@ -101,7 +112,7 @@ export default function EditableTableGrid({
                 />
               </td>
               {table.columns.map((column) => (
-                <td key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
+                <td key={column.id} style={{ width: columnWidths[column.id] ?? columnNameWidth(column.name) }}>
                   <input
                     aria-label={`${column.name}, row ${rowIndex + 1}`}
                     value={row.cells[column.id] ?? ''}

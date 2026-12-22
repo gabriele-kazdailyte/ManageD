@@ -133,6 +133,13 @@
   font-size: var(--table-font-size, 12pt);
 }
 
+.table-asset__editor .editable-table__row-name input,
+.table-asset__editor .editable-table__grid th input {
+  height: 26px;
+  min-height: 26px;
+  font-size: 9pt;
+}
+
 .table-asset__editor .editable-table__icon-button {
   width: 26px;
   height: 26px;

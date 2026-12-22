@@ -23,7 +23,14 @@ type EditableTableProps = {
 
 function EditableTable(props: EditableTableProps) {
   const fontSize = props.table.fontSize ?? 12
-  const { columnWidths, rowHeights, beginColumnResize, beginRowResize } = useTableResize(props.getZoom)
+  const {
+    columnWidths,
+    rowNameWidthOverride,
+    rowHeights,
+    beginColumnResize,
+    beginRowNameResize,
+    beginRowResize,
+  } = useTableResize(props.getZoom)
 
   return (
     <div className="editable-table">
@@ -37,6 +44,7 @@ function EditableTable(props: EditableTableProps) {
         table={props.table}
         fontSize={fontSize}
         columnWidths={columnWidths}
+        rowNameWidthOverride={rowNameWidthOverride}
         rowHeights={rowHeights}
         columnActions={{
           onDeleteColumn: props.structure.onDeleteColumn,
@@ -46,6 +54,7 @@ function EditableTable(props: EditableTableProps) {
         rowActions={props.rows}
         onDeleteRow={props.structure.onDeleteRow}
         onBeginColumnResize={beginColumnResize}
+        onBeginRowNameResize={beginRowNameResize}
         onBeginRowResize={beginRowResize}
       />
     </div>

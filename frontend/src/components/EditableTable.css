@@ -157,6 +157,16 @@
   touch-action: none;
 }
 
+.editable-table__row-name-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
 .editable-table__row-resizer {
   position: absolute;
   right: 0;
