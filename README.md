@@ -1,7 +1,7 @@
 # ManageD
 
 - **Live app:** [my-managed.dev](https://my-managed.dev)
-- **Demo video:** *YouTube link coming before the final presentation*
+- **Demo video:** https://www.youtube.com/watch?v=GFyUlZN5TSo
 
 ## Team Members
 
