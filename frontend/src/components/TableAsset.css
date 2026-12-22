@@ -88,9 +88,18 @@
   font-size: 12px;
 }
 
-.table-asset__editor .editable-table__grid th,
-.table-asset__editor .editable-table__grid td {
-  width: 180px;
+.table-asset__editor .editable-table__row-title-heading,
+.table-asset__editor .editable-table__row-title {
+  width: 110px;
+  min-width: 110px;
+  max-width: 110px;
+}
+
+.table-asset__editor .editable-table__row-actions-heading,
+.table-asset__editor .editable-table__row-actions {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
 }
 
 .table-asset__editor .editable-table__header {
@@ -101,7 +110,7 @@
 .table-asset__editor .editable-table__grid input {
   height: 26px;
   padding: 0 6px;
-  font-size: 12px;
+  font-size: var(--table-font-size, 12pt);
 }
 
 .table-asset__editor .editable-table__icon-button {

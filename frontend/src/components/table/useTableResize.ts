@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 type ActiveResizeCleanup = (() => void) | null
 
-export function useTableResize(defaultColumnWidth = 180, defaultRowHeight = 34) {
+export function useTableResize(zoom = 1, defaultColumnWidth = 180, defaultRowHeight = 34) {
   const [columnWidths, setColumnWidths] = useState<Record<string, number>>({})
   const [rowHeights, setRowHeights] = useState<Record<string, number>>({})
   const cleanupRef = useRef<ActiveResizeCleanup>(null)
@@ -19,7 +19,7 @@ export function useTableResize(defaultColumnWidth = 180, defaultRowHeight = 34) 
     const move = (pointerEvent: PointerEvent) => {
       setColumnWidths((current) => ({
         ...current,
-        [columnId]: Math.max(80, startWidth + pointerEvent.clientX - startX),
+        [columnId]: Math.max(80, startWidth + (pointerEvent.clientX - startX) / zoom),
       }))
     }
     const stop = () => {
@@ -47,7 +47,7 @@ export function useTableResize(defaultColumnWidth = 180, defaultRowHeight = 34) 
     const move = (pointerEvent: PointerEvent) => {
       setRowHeights((current) => ({
         ...current,
-        [rowId]: Math.max(26, startHeight + pointerEvent.clientY - startY),
+        [rowId]: Math.max(26, startHeight + (pointerEvent.clientY - startY) / zoom),
       }))
     }
     const stop = () => {

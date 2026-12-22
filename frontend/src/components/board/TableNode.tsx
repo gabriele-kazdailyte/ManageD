@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react'
-import { NodeResizer, useUpdateNodeInternals, type NodeProps, type ResizeParams } from '@xyflow/react'
+import { NodeResizer, useNode, useUpdateNodeInternals, useViewport, type NodeProps, type ResizeParams } from '@xyflow/react'
 import TableAsset from '../TableAsset'
 import { useBoardActions } from './BoardActionsContext'
 import { MAX_CARD_SIZE, MIN_CARD_HEIGHT, MIN_CARD_WIDTH, resizeDelta, type AssetNode } from './boardModel'
@@ -11,7 +11,7 @@ function tableDimensions(content: string) {
     const columnCount = Array.isArray(table.columns) ? table.columns.length : 0
     const rowCount = Array.isArray(table.rows) ? table.rows.length : 0
     return {
-      width: Math.min(1200, Math.max(360, columnCount * 180 + 40)),
+      width: Math.min(1200, Math.max(360, columnCount * 180 + 158)),
       height: Math.min(1200, Math.max(210, 82 + rowCount * 38)),
     }
   } catch {
@@ -22,8 +22,10 @@ function tableDimensions(content: string) {
 function TableNode({ data, selected, id }: NodeProps<AssetNode>) {
   const { onUpdate, onDelete } = useBoardActions()
   const { asset } = data
-  const isSized = asset.sizeX > 0 || asset.sizeY > 0
+  const liveNode = useNode<AssetNode>(id)
+  const isSized = liveNode?.height !== undefined || liveNode?.width !== undefined
   const updateNodeInternals = useUpdateNodeInternals()
+  const { zoom } = useViewport()
   const handleResizeEnd = (_event: unknown, params: ResizeParams) => onUpdate(asset, resizeDelta(asset, params))
   const [dimensions, setDimensions] = useState(() => tableDimensions(asset.noteContent))
 
@@ -37,7 +39,7 @@ function TableNode({ data, selected, id }: NodeProps<AssetNode>) {
 
   const handleTableChange = (table: EditableTableData) => {
     setDimensions({
-      width: Math.min(1200, Math.max(360, table.columns.length * 180 + 40)),
+      width: Math.min(1200, Math.max(360, table.columns.length * 180 + 158)),
       height: Math.min(1200, Math.max(210, 82 + table.rows.length * 38)),
     })
     window.requestAnimationFrame(() => updateNodeInternals(id))
@@ -61,6 +63,7 @@ function TableNode({ data, selected, id }: NodeProps<AssetNode>) {
         isDeleting={data.isDeleting}
         onDelete={onDelete}
         onUpdate={onUpdate}
+        zoom={zoom}
         onTableChange={handleTableChange}
       />
     </div>

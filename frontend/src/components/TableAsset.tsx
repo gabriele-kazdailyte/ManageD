@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { IconX } from '@tabler/icons-react'
 import type { AssetDelta, AssetSnapshot } from '../api/assets'
 import EditableTable from './EditableTable'
@@ -12,7 +11,8 @@ import {
   updateColumnName,
   type EditableTableData,
 } from './editableTableModel'
-import { parseEditableTableContent, serializeEditableTable } from './table/editableTableSerialization'
+import TableAssetTitle from './table/TableAssetTitle'
+import { useTableAssetState, useTableTitle } from './table/useTableAssetState'
 import './TableAsset.css'
 
 type TableAssetProps = {
@@ -21,6 +21,7 @@ type TableAssetProps = {
   onDelete: (asset: AssetSnapshot) => void
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void
   onTableChange?: (table: EditableTableData) => void
+  zoom?: number
 }
 
 let idCounter = 0
@@ -29,44 +30,14 @@ function createId(prefix: string) {
   return `${prefix}-${Date.now()}-${idCounter}`
 }
 
-export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTableChange }: TableAssetProps) {
-  const [table, setTable] = useState(() => parseEditableTableContent(asset.noteContent))
-  const [titleDraft, setTitleDraft] = useState(asset.title)
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setTable(parseEditableTableContent(asset.noteContent)), 0)
-    return () => window.clearTimeout(timeout)
-  }, [asset.noteContent])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setTitleDraft(asset.title), 0)
-    return () => window.clearTimeout(timeout)
-  }, [asset.title])
-
-  const update = (next: EditableTableData) => {
-    setTable(next)
-    onTableChange?.(next)
-    onUpdate(asset, { noteContent: serializeEditableTable(next) })
-  }
+export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTableChange, zoom }: TableAssetProps) {
+  const { table, update } = useTableAssetState(asset, onUpdate, onTableChange)
+  const { titleDraft, setTitleDraft, commitTitle } = useTableTitle(asset, onUpdate)
 
   return (
     <article className="table-asset">
       <header className="table-asset__header asset-drag-handle">
-        <input
-          className="table-asset__title nodrag"
-          value={titleDraft}
-          aria-label="Table name"
-          onChange={(event) => setTitleDraft(event.currentTarget.value)}
-          onBlur={() => {
-            const trimmedTitle = titleDraft.trim()
-            if (!trimmedTitle) {
-              setTitleDraft(asset.title)
-              return
-            }
-            setTitleDraft(trimmedTitle)
-            if (trimmedTitle !== asset.title) onUpdate(asset, { title: trimmedTitle })
-          }}
-        />
+        <TableAssetTitle titleDraft={titleDraft} onTitleChange={setTitleDraft} onCommitTitle={commitTitle} />
         <button
           type="button"
           className="table-asset__delete nodrag"
@@ -80,14 +51,19 @@ export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTa
       <div className="table-asset__editor nodrag">
         <EditableTable
           table={table}
-          onFontSizeChange={(fontSize) => update({ ...table, fontSize })}
-          onAddColumn={() => update(addColumn(table, createId('column'), `Column ${table.columns.length + 1}`))}
-          onDeleteColumn={(columnId) => update(deleteColumn(table, columnId))}
-          onUpdateColumnName={(columnId, name) => update(updateColumnName(table, columnId, name))}
-          onAddRow={() => update(addRow(table, createId('row')))}
-          onDeleteRow={(rowId) => update(deleteRow(table, rowId))}
-          onUpdateRowTitle={(rowId, title) => update(updateRowTitle(table, rowId, title))}
-          onUpdateCell={(rowId, columnId, value) => update(updateCell(table, rowId, columnId, value))}
+          zoom={zoom}
+          formatting={{ onFontSizeChange: (fontSize) => update({ ...table, fontSize }) }}
+          structure={{
+            onAddColumn: () => update(addColumn(table, createId('column'), `Column ${table.columns.length + 1}`)),
+            onDeleteColumn: (columnId) => update(deleteColumn(table, columnId)),
+            onAddRow: () => update(addRow(table, createId('row'))),
+            onDeleteRow: (rowId) => update(deleteRow(table, rowId)),
+          }}
+          columns={{
+            onUpdateColumnName: (columnId, name) => update(updateColumnName(table, columnId, name)),
+            onUpdateCell: (rowId, columnId, value) => update(updateCell(table, rowId, columnId, value)),
+          }}
+          rows={{ onUpdateRowTitle: (rowId, title) => update(updateRowTitle(table, rowId, title)) }}
         />
       </div>
     </article>

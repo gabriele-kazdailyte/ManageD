@@ -20,7 +20,10 @@ export function useEditableTablePersistence(
     const timeout = window.setTimeout(() => {
       setSaveState(repository.save(table) ? 'saved' : 'error')
     }, 250)
-    return () => window.clearTimeout(timeout)
+    return () => {
+      window.clearTimeout(timeout)
+      repository.save(table)
+    }
   }, [repository, table])
 
   return { table, saveState, updateTable }

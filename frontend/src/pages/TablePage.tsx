@@ -1,26 +1,11 @@
 import { useState } from 'react'
 import EditableTable from '../components/EditableTable'
-import {
-  addColumn,
-  addRow,
-  deleteColumn,
-  deleteRow,
-  normalizeDefaultColumnNames,
-  updateCell,
-  updateRowTitle,
-  updateColumnName,
-  type EditableTableData,
-} from '../components/editableTableModel'
+import type { EditableTableData } from '../components/editableTableModel'
 import { createEditableTableRepository } from '../components/editableTableStorage'
 import { useEditableTablePersistence } from '../components/table/useEditableTablePersistence'
+import { useTableEditorActions } from '../components/table/useTableEditorActions'
+import { useUser } from '../context/UserContext'
 import './TablePage.css'
-
-let idCounter = 0
-
-function createId(prefix: string) {
-  idCounter += 1
-  return `${prefix}-${Date.now()}-${idCounter}`
-}
 
 const INITIAL_TABLE: EditableTableData = {
   columns: [],
@@ -28,11 +13,13 @@ const INITIAL_TABLE: EditableTableData = {
 }
 
 function TablePage() {
-  const [repository] = useState(() => createEditableTableRepository(window.localStorage))
+  const { identity } = useUser()
+  const [repository] = useState(() => createEditableTableRepository(window.localStorage, identity.userId))
   const { table, saveState, updateTable } = useEditableTablePersistence(
-    normalizeDefaultColumnNames(INITIAL_TABLE),
+    INITIAL_TABLE,
     repository,
   )
+  const actions = useTableEditorActions(updateTable)
 
   return (
     <section className="table-page">
@@ -48,17 +35,10 @@ function TablePage() {
       </header>
       <EditableTable
         table={table}
-        onFontSizeChange={(fontSize) => updateTable((current) => ({ ...current, fontSize }))}
-        onAddColumn={() => updateTable((current) => {
-          const id = createId('column')
-          return addColumn(current, id, `Column ${current.columns.length + 1}`)
-        })}
-        onDeleteColumn={(columnId) => updateTable((current) => deleteColumn(current, columnId))}
-        onUpdateColumnName={(columnId, name) => updateTable((current) => updateColumnName(current, columnId, name))}
-        onAddRow={() => updateTable((current) => addRow(current, createId('row')))}
-        onDeleteRow={(rowId) => updateTable((current) => deleteRow(current, rowId))}
-        onUpdateRowTitle={(rowId, title) => updateTable((current) => updateRowTitle(current, rowId, title))}
-        onUpdateCell={(rowId, columnId, value) => updateTable((current) => updateCell(current, rowId, columnId, value))}
+        formatting={actions.formatting}
+        structure={actions.structure}
+        columns={actions.columns}
+        rows={actions.rows}
       />
     </section>
   )

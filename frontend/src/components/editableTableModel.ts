@@ -34,6 +34,7 @@ export function normalizeDefaultColumnNames(table: EditableTableData): EditableT
 
 export function addColumn(table: EditableTableData, id: string, name: string): EditableTableData {
   return {
+    ...table,
     columns: [...table.columns, { id, name }],
     rows: table.rows.map((row) => ({ ...row, cells: { ...row.cells, [id]: '' } })),
   }
@@ -41,6 +42,7 @@ export function addColumn(table: EditableTableData, id: string, name: string): E
 
 export function deleteColumn(table: EditableTableData, columnId: string): EditableTableData {
   return {
+    ...table,
     columns: table.columns.filter((column) => column.id !== columnId),
     rows: table.rows.map((row) => {
       const cells = { ...row.cells }

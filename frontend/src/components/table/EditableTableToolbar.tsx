@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { IconPlus } from '@tabler/icons-react'
 
 type EditableTableToolbarProps = {
@@ -13,6 +14,18 @@ export default function EditableTableToolbar({
   onAddRow,
   onFontSizeChange,
 }: EditableTableToolbarProps) {
+  const [fontSizeDraft, setFontSizeDraft] = useState(String(fontSize))
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setFontSizeDraft(String(fontSize)), 0)
+    return () => window.clearTimeout(timeout)
+  }, [fontSize])
+
+  const commitFontSize = () => {
+    const parsed = Number(fontSizeDraft)
+    if (Number.isFinite(parsed)) onFontSizeChange?.(Math.min(32, Math.max(8, parsed)))
+  }
+
   return (
     <div className="editable-table__actions">
       <button type="button" className="editable-table__button" onClick={onAddColumn} aria-label="Add column" title="Add column">
@@ -29,10 +42,13 @@ export default function EditableTableToolbar({
             min={8}
             max={32}
             step={1}
-            value={fontSize}
-            onChange={(event) => {
-              const nextSize = Number(event.currentTarget.value)
-              if (Number.isFinite(nextSize)) onFontSizeChange(Math.min(32, Math.max(8, nextSize)))
+            value={fontSizeDraft}
+            onChange={(event) => setFontSizeDraft(event.currentTarget.value)}
+            onBlur={commitFontSize}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.currentTarget.blur()
+              }
             }}
             aria-label="Table font size in points"
           />

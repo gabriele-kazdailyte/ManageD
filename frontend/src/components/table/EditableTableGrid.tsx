@@ -39,7 +39,7 @@ export default function EditableTableGrid({
         className="editable-table__grid"
         style={{
           '--table-font-size': `${fontSize}pt`,
-          width: table.columns.reduce((total, column) => total + (columnWidths[column.id] ?? 180), 48),
+          width: table.columns.reduce((total, column) => total + (columnWidths[column.id] ?? 180), 158),
         } as React.CSSProperties}
       >
         <thead>
