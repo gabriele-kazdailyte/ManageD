@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import type { SetStateAction } from 'react'
+import { useState } from 'react'
 import EditableTable from '../components/EditableTable'
 import {
   addColumn,
@@ -12,7 +11,8 @@ import {
   updateColumnName,
   type EditableTableData,
 } from '../components/editableTableModel'
-import { loadEditableTable, saveEditableTable } from '../components/editableTableStorage'
+import { createEditableTableRepository } from '../components/editableTableStorage'
+import { useEditableTablePersistence } from '../components/table/useEditableTablePersistence'
 import './TablePage.css'
 
 let idCounter = 0
@@ -28,23 +28,11 @@ const INITIAL_TABLE: EditableTableData = {
 }
 
 function TablePage() {
-  const [table, setTable] = useState<EditableTableData>(() =>
-    normalizeDefaultColumnNames(loadEditableTable(window.localStorage) ?? INITIAL_TABLE),
+  const [repository] = useState(() => createEditableTableRepository(window.localStorage))
+  const { table, saveState, updateTable } = useEditableTablePersistence(
+    normalizeDefaultColumnNames(INITIAL_TABLE),
+    repository,
   )
-  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
-
-  const updateTable = (update: SetStateAction<EditableTableData>) => {
-    setSaveState('saving')
-    setTable(update)
-  }
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setSaveState(saveEditableTable(window.localStorage, table) ? 'saved' : 'error')
-    }, 250)
-
-    return () => window.clearTimeout(timeout)
-  }, [table])
 
   return (
     <section className="table-page">

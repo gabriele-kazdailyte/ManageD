@@ -1,6 +1,21 @@
-import type { EditableTableData } from './editableTableModel'
+import { normalizeDefaultColumnNames, type EditableTableData } from './editableTableModel'
 
 export const EDITABLE_TABLE_STORAGE_KEY = 'manageD.editableTable'
+
+export type EditableTableRepository = {
+  load: () => EditableTableData | null
+  save: (table: EditableTableData) => boolean
+}
+
+export function createEditableTableRepository(storage: Storage): EditableTableRepository {
+  return {
+    load: () => {
+      const table = loadEditableTable(storage)
+      return table ? normalizeDefaultColumnNames(table) : null
+    },
+    save: (table) => saveEditableTable(storage, table),
+  }
+}
 
 function isStringRecord(value: unknown): value is Record<string, string> {
   return typeof value === 'object'

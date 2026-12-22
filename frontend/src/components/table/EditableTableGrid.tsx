@@ -1,0 +1,116 @@
+import { IconTrash } from '@tabler/icons-react'
+import type { EditableTableData } from '../editableTableModel'
+
+export type EditableTableColumnActions = {
+  onDeleteColumn: (columnId: string) => void
+  onUpdateColumnName: (columnId: string, name: string) => void
+  onUpdateCell: (rowId: string, columnId: string, value: string) => void
+}
+
+export type EditableTableRowActions = {
+  onDeleteRow: (rowId: string) => void
+  onUpdateRowTitle: (rowId: string, title: string) => void
+}
+
+type EditableTableGridProps = {
+  table: EditableTableData
+  fontSize: number
+  columnWidths: Record<string, number>
+  rowHeights: Record<string, number>
+  columnActions: EditableTableColumnActions
+  rowActions: EditableTableRowActions
+  onBeginColumnResize: (event: React.PointerEvent, columnId: string) => void
+  onBeginRowResize: (event: React.PointerEvent, rowId: string) => void
+}
+
+export default function EditableTableGrid({
+  table,
+  fontSize,
+  columnWidths,
+  rowHeights,
+  columnActions,
+  rowActions,
+  onBeginColumnResize,
+  onBeginRowResize,
+}: EditableTableGridProps) {
+  return (
+    <div className="editable-table__scroll">
+      <table
+        className="editable-table__grid"
+        style={{
+          '--table-font-size': `${fontSize}pt`,
+          width: table.columns.reduce((total, column) => total + (columnWidths[column.id] ?? 180), 48),
+        } as React.CSSProperties}
+      >
+        <thead>
+          <tr>
+            <th className="editable-table__row-title-heading">Row title</th>
+            {table.columns.map((column) => (
+              <th key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
+                <div className="editable-table__header">
+                  <input
+                    aria-label={`Column name ${column.name}`}
+                    value={column.name}
+                    onChange={(event) => columnActions.onUpdateColumnName(column.id, event.currentTarget.value)}
+                  />
+                  <button
+                    type="button"
+                    className="editable-table__icon-button"
+                    onClick={() => columnActions.onDeleteColumn(column.id)}
+                    aria-label={`Delete ${column.name} column`}
+                    title={`Delete ${column.name} column`}
+                  >
+                    <IconTrash size={15} />
+                  </button>
+                </div>
+                <span
+                  className="editable-table__column-resizer"
+                  onPointerDown={(event) => onBeginColumnResize(event, column.id)}
+                  aria-hidden="true"
+                />
+              </th>
+            ))}
+            <th className="editable-table__row-actions-heading" aria-label="Row actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, rowIndex) => (
+            <tr key={row.id} style={{ height: rowHeights[row.id] ?? 34 }}>
+              <td className="editable-table__row-title">
+                <input
+                  aria-label={`Row ${rowIndex + 1} title`}
+                  value={row.title ?? `Row ${rowIndex + 1}`}
+                  onChange={(event) => rowActions.onUpdateRowTitle(row.id, event.currentTarget.value)}
+                />
+              </td>
+              {table.columns.map((column) => (
+                <td key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
+                  <input
+                    aria-label={`${column.name}, row ${rowIndex + 1}`}
+                    value={row.cells[column.id] ?? ''}
+                    onChange={(event) => columnActions.onUpdateCell(row.id, column.id, event.currentTarget.value)}
+                  />
+                </td>
+              ))}
+              <td className="editable-table__row-actions">
+                <button
+                  type="button"
+                  className="editable-table__icon-button"
+                  onClick={() => rowActions.onDeleteRow(row.id)}
+                  aria-label={`Delete row ${rowIndex + 1}`}
+                >
+                  <IconTrash size={15} />
+                </button>
+                <span
+                  className="editable-table__row-resizer"
+                  onPointerDown={(event) => onBeginRowResize(event, row.id)}
+                  aria-hidden="true"
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

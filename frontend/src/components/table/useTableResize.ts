@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from 'react'
+
+type ActiveResizeCleanup = (() => void) | null
+
+export function useTableResize(defaultColumnWidth = 180, defaultRowHeight = 34) {
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({})
+  const [rowHeights, setRowHeights] = useState<Record<string, number>>({})
+  const cleanupRef = useRef<ActiveResizeCleanup>(null)
+
+  useEffect(() => () => cleanupRef.current?.(), [])
+
+  const beginColumnResize = (event: React.PointerEvent, columnId: string) => {
+    event.preventDefault()
+    event.stopPropagation()
+    cleanupRef.current?.()
+
+    const startX = event.clientX
+    const startWidth = columnWidths[columnId] ?? defaultColumnWidth
+    const move = (pointerEvent: PointerEvent) => {
+      setColumnWidths((current) => ({
+        ...current,
+        [columnId]: Math.max(80, startWidth + pointerEvent.clientX - startX),
+      }))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      cleanupRef.current = null
+    }
+
+    cleanupRef.current = stop
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  const beginRowResize = (event: React.PointerEvent, rowId: string) => {
+    event.preventDefault()
+    event.stopPropagation()
+    cleanupRef.current?.()
+
+    const startY = event.clientY
+    const startHeight = rowHeights[rowId] ?? defaultRowHeight
+    const move = (pointerEvent: PointerEvent) => {
+      setRowHeights((current) => ({
+        ...current,
+        [rowId]: Math.max(26, startHeight + pointerEvent.clientY - startY),
+      }))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      cleanupRef.current = null
+    }
+
+    cleanupRef.current = stop
+    document.body.style.cursor = 'row-resize'
+    document.body.style.userSelect = 'none'
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+  }
+
+  return { columnWidths, rowHeights, beginColumnResize, beginRowResize }
+}

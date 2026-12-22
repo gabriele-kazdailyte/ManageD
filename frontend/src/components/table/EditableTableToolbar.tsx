@@ -1,0 +1,44 @@
+import { IconPlus } from '@tabler/icons-react'
+
+type EditableTableToolbarProps = {
+  fontSize: number
+  onAddColumn: () => void
+  onAddRow: () => void
+  onFontSizeChange?: (fontSize: number) => void
+}
+
+export default function EditableTableToolbar({
+  fontSize,
+  onAddColumn,
+  onAddRow,
+  onFontSizeChange,
+}: EditableTableToolbarProps) {
+  return (
+    <div className="editable-table__actions">
+      <button type="button" className="editable-table__button" onClick={onAddColumn} aria-label="Add column" title="Add column">
+        <IconPlus size={16} /> Add column
+      </button>
+      <button type="button" className="editable-table__button" onClick={onAddRow} aria-label="Add row" title="Add row">
+        <IconPlus size={16} /> Add row
+      </button>
+      {onFontSizeChange ? (
+        <label className="editable-table__font-size">
+          <span>Size</span>
+          <input
+            type="number"
+            min={8}
+            max={32}
+            step={1}
+            value={fontSize}
+            onChange={(event) => {
+              const nextSize = Number(event.currentTarget.value)
+              if (Number.isFinite(nextSize)) onFontSizeChange(Math.min(32, Math.max(8, nextSize)))
+            }}
+            aria-label="Table font size in points"
+          />
+          <span>pt</span>
+        </label>
+      ) : null}
+    </div>
+  )
+}

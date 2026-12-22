@@ -1,4 +1,14 @@
 import type { TemplateType } from '../api/assets'
+import { IconNote, IconTable, type TablerIcon } from '@tabler/icons-react'
+import { createElement } from 'react'
+
+function FlowChartToolbarIcon({ size = 20, stroke = 2 }: { size?: number; stroke?: number }) {
+  return createElement(
+    'span',
+    { 'aria-hidden': true, style: { fontSize: size * 0.55, fontWeight: 800, lineHeight: 1, strokeWidth: stroke } },
+    'FC',
+  )
+}
 
 export type AssetCardDefinition = {
   templateType: TemplateType
@@ -8,6 +18,7 @@ export type AssetCardDefinition = {
   defaultTitle: string
   supportsPresets: boolean
   openOnCreate: boolean
+  toolbarIcon?: TablerIcon | typeof FlowChartToolbarIcon
 }
 
 export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
@@ -28,6 +39,7 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Sticky Note',
     supportsPresets: false,
     openOnCreate: false,
+    toolbarIcon: IconNote,
   },
   {
     templateType: 'FlowChart',
@@ -37,6 +49,7 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Flow Chart',
     supportsPresets: false,
     openOnCreate: true,
+    toolbarIcon: FlowChartToolbarIcon,
   },
   {
     templateType: 'Table',
@@ -46,6 +59,7 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Table',
     supportsPresets: false,
     openOnCreate: false,
+    toolbarIcon: IconTable,
   },
 ]
 

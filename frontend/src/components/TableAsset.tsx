@@ -7,12 +7,12 @@ import {
   addRow,
   deleteColumn,
   deleteRow,
-  normalizeDefaultColumnNames,
   updateCell,
   updateRowTitle,
   updateColumnName,
   type EditableTableData,
 } from './editableTableModel'
+import { parseEditableTableContent, serializeEditableTable } from './table/editableTableSerialization'
 import './TableAsset.css'
 
 type TableAssetProps = {
@@ -23,33 +23,18 @@ type TableAssetProps = {
   onTableChange?: (table: EditableTableData) => void
 }
 
-const defaultTable: EditableTableData = { columns: [], rows: [] }
-
 let idCounter = 0
 function createId(prefix: string) {
   idCounter += 1
   return `${prefix}-${Date.now()}-${idCounter}`
 }
 
-function parseTable(content: string): EditableTableData {
-  if (!content) return defaultTable
-  try {
-    const parsed = JSON.parse(content) as EditableTableData
-    if (Array.isArray(parsed.columns) && Array.isArray(parsed.rows)) {
-      return normalizeDefaultColumnNames(parsed)
-    }
-  } catch {
-    // Use the default for legacy or malformed content.
-  }
-  return defaultTable
-}
-
 export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTableChange }: TableAssetProps) {
-  const [table, setTable] = useState(() => parseTable(asset.noteContent))
+  const [table, setTable] = useState(() => parseEditableTableContent(asset.noteContent))
   const [titleDraft, setTitleDraft] = useState(asset.title)
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => setTable(parseTable(asset.noteContent)), 0)
+    const timeout = window.setTimeout(() => setTable(parseEditableTableContent(asset.noteContent)), 0)
     return () => window.clearTimeout(timeout)
   }, [asset.noteContent])
 
@@ -61,7 +46,7 @@ export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTa
   const update = (next: EditableTableData) => {
     setTable(next)
     onTableChange?.(next)
-    onUpdate(asset, { noteContent: JSON.stringify(next) })
+    onUpdate(asset, { noteContent: serializeEditableTable(next) })
   }
 
   return (
