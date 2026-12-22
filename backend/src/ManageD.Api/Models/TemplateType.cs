@@ -4,5 +4,6 @@ public enum TemplateType
 {
     Todo,
     Note,
-    FlowChart
+    FlowChart,
+    Table
 }

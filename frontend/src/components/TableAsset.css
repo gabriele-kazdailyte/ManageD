@@ -1,0 +1,111 @@
+.table-asset {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.table-asset__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px 5px 9px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.table-asset__title {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 2px 4px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 700;
+  outline: none;
+}
+
+.table-asset__title:hover {
+  border-color: var(--border);
+}
+
+.table-asset__title:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.table-asset__delete {
+  margin-left: auto;
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--danger-text);
+  cursor: pointer;
+}
+
+.table-asset__delete:hover,
+.table-asset__delete:focus-visible {
+  background: var(--danger-bg);
+}
+
+.table-asset__editor {
+  min-height: 0;
+  flex: 1;
+  overflow: visible;
+  padding: 6px;
+  scrollbar-width: none;
+}
+
+.table-asset__editor::-webkit-scrollbar {
+  display: none;
+}
+
+.table-asset__editor .editable-table {
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.table-asset__editor .editable-table__actions {
+  gap: 5px;
+  padding: 5px 6px;
+}
+
+.table-asset__editor .editable-table__button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.table-asset__editor .editable-table__grid th,
+.table-asset__editor .editable-table__grid td {
+  width: 180px;
+}
+
+.table-asset__editor .editable-table__header {
+  gap: 2px;
+  padding: 3px 4px;
+}
+
+.table-asset__editor .editable-table__grid input {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.table-asset__editor .editable-table__icon-button {
+  width: 26px;
+  height: 26px;
+}
+

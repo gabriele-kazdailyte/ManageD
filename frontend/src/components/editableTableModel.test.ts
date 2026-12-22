@@ -28,10 +28,10 @@ describe('editableTableModel', () => {
     expect(withoutColumn.rows[0].cells).not.toHaveProperty('status')
   })
 
-  it('does not delete the final column', () => {
-    const oneColumn = deleteColumn(table, 'name')
-    expect(oneColumn.columns).toHaveLength(1)
-    expect(deleteColumn(oneColumn, 'status').columns).toHaveLength(1)
+  it('can delete columns until the table is empty', () => {
+    const noName = deleteColumn(table, 'name')
+    expect(noName.columns.map((column) => column.id)).toEqual(['status'])
+    expect(deleteColumn(noName, 'status').columns).toHaveLength(0)
   })
 
   it('updates names and cells and manages rows', () => {

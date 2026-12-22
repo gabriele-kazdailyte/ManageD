@@ -104,6 +104,16 @@
   height: 100%;
 }
 
+.board .table-node {
+  height: auto;
+  width: auto;
+}
+
+/* Table cards use edge resizing; the corner dots add visual noise and aren't needed for this compact card. */
+.board .table-node .react-flow__resize-control.handle {
+  display: none;
+}
+
 /* Resizing: the resize handles show as small round dots on a selected card. The edges are invisible grab
    areas, a little wider than React Flow's 1px so they are easy to catch. */
 .board .react-flow__resize-control.line {

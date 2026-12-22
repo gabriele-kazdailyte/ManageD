@@ -38,6 +38,15 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     supportsPresets: false,
     openOnCreate: true,
   },
+  {
+    templateType: 'Table',
+    nodeType: 'table',
+    dragMime: 'application/table',
+    toolbarLabel: 'Table',
+    defaultTitle: 'Table',
+    supportsPresets: false,
+    openOnCreate: false,
+  },
 ]
 
 export function getAssetCardDefinition(templateType: TemplateType): AssetCardDefinition {

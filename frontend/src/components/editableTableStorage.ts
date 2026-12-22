@@ -12,8 +12,8 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 export function isEditableTableData(value: unknown): value is EditableTableData {
   if (typeof value !== 'object' || value === null) return false
   const table = value as Partial<EditableTableData>
+  if (table.fontSize !== undefined && (typeof table.fontSize !== 'number' || !Number.isFinite(table.fontSize))) return false
   return Array.isArray(table.columns)
-    && table.columns.length > 0
     && table.columns.every((column) =>
       typeof column === 'object'
       && column !== null
@@ -25,6 +25,7 @@ export function isEditableTableData(value: unknown): value is EditableTableData 
       typeof row === 'object'
       && row !== null
       && typeof row.id === 'string'
+      && (row.title === undefined || typeof row.title === 'string')
       && isStringRecord(row.cells),
     )
 }

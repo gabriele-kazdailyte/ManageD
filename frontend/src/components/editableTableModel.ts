@@ -5,12 +5,31 @@ export type EditableTableColumn = {
 
 export type EditableTableRow = {
   id: string
+  title?: string
   cells: Record<string, string>
 }
 
 export type EditableTableData = {
   columns: EditableTableColumn[]
   rows: EditableTableRow[]
+  fontSize?: number
+}
+
+export function normalizeDefaultColumnNames(table: EditableTableData): EditableTableData {
+  const legacyNames = ['Name', 'Status', 'Notes']
+  const hasLegacyDefaults =
+    table.columns.length > 0 &&
+    table.columns.every((column, index) => column.name === legacyNames[index])
+
+  if (!hasLegacyDefaults) return table
+
+  return {
+    ...table,
+    columns: table.columns.map((column, index) => ({
+      ...column,
+      name: `Column ${index + 1}`,
+    })),
+  }
 }
 
 export function addColumn(table: EditableTableData, id: string, name: string): EditableTableData {
@@ -21,8 +40,6 @@ export function addColumn(table: EditableTableData, id: string, name: string): E
 }
 
 export function deleteColumn(table: EditableTableData, columnId: string): EditableTableData {
-  if (table.columns.length <= 1) return table
-
   return {
     columns: table.columns.filter((column) => column.id !== columnId),
     rows: table.rows.map((row) => {
@@ -54,8 +71,19 @@ export function addRow(table: EditableTableData, id: string): EditableTableData 
     ...table,
     rows: [
       ...table.rows,
-      { id, cells: Object.fromEntries(table.columns.map((column) => [column.id, ''])) },
+      {
+        id,
+        title: `Row ${table.rows.length + 1}`,
+        cells: Object.fromEntries(table.columns.map((column) => [column.id, ''])),
+      },
     ],
+  }
+}
+
+export function updateRowTitle(table: EditableTableData, rowId: string, title: string): EditableTableData {
+  return {
+    ...table,
+    rows: table.rows.map((row) => row.id === rowId ? { ...row, title } : row),
   }
 }
 

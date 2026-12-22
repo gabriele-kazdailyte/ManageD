@@ -13,6 +13,28 @@
   border-bottom: 1px solid var(--divider);
 }
 
+.editable-table__font-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  margin-right: 2px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.editable-table__font-size input {
+  width: 48px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0 5px;
+  background: var(--surface);
+  color: var(--text-h);
+  box-sizing: border-box;
+}
+
 .editable-table__button {
   display: inline-flex;
   align-items: center;
@@ -28,9 +50,9 @@
 }
 
 .editable-table__button--primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: white;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-h);
 }
 
 .editable-table__button:hover,
@@ -39,11 +61,16 @@
 }
 
 .editable-table__scroll {
-  overflow: auto;
+  overflow: visible;
+  scrollbar-width: none;
+}
+
+.editable-table__scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .editable-table__grid {
-  width: 100%;
+  max-width: none;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -51,7 +78,7 @@
 
 .editable-table__grid th,
 .editable-table__grid td {
-  width: 220px;
+  width: 180px;
   border-right: 1px solid var(--divider);
   border-bottom: 1px solid var(--divider);
   background: var(--surface);
@@ -59,7 +86,26 @@
 }
 
 .editable-table__grid th {
+  position: relative;
   background: var(--panel);
+}
+
+.editable-table__row-title-heading,
+.editable-table__row-title {
+  width: 110px;
+  min-width: 110px;
+  max-width: 110px;
+  background: var(--panel);
+  font-weight: 400;
+}
+
+.editable-table__row-title input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font: var(--table-font-size, 12pt)/1 var(--sans);
+  font-weight: 400;
 }
 
 .editable-table__grid tr:last-child td {
@@ -87,9 +133,33 @@
   padding: 0 9px;
   background: transparent;
   color: var(--text-h);
-  font: 14px/1 var(--sans);
+  font: var(--table-font-size, 12pt)/1 var(--sans);
   outline: none;
   box-sizing: border-box;
+}
+
+.editable-table__column-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.editable-table__row-resizer {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 6px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.editable-table__row-actions {
+  position: relative;
 }
 
 .editable-table__grid input:hover {

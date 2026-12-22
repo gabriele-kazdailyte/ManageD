@@ -187,7 +187,7 @@ public static class DeltaApplier
         {
             if (!templateDefinition.SupportsContent)
             {
-                throw new InvalidDeltaException("Only sticky notes and flow charts can be updated with note content.");
+                throw new InvalidDeltaException("Only sticky notes, flow charts and tables can be updated with note content.");
             }
 
             var maxLength = templateDefinition.MaxContentLength;

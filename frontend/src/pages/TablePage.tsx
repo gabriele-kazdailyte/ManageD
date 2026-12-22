@@ -6,7 +6,9 @@ import {
   addRow,
   deleteColumn,
   deleteRow,
+  normalizeDefaultColumnNames,
   updateCell,
+  updateRowTitle,
   updateColumnName,
   type EditableTableData,
 } from '../components/editableTableModel'
@@ -21,19 +23,14 @@ function createId(prefix: string) {
 }
 
 const INITIAL_TABLE: EditableTableData = {
-  columns: [
-    { id: 'name', name: 'Name' },
-    { id: 'status', name: 'Status' },
-    { id: 'notes', name: 'Notes' },
-  ],
-  rows: [
-    { id: 'row-1', cells: { name: 'Project kickoff', status: 'In progress', notes: 'Prepare agenda' } },
-    { id: 'row-2', cells: { name: 'Weekly review', status: 'Planned', notes: '' } },
-  ],
+  columns: [],
+  rows: [],
 }
 
 function TablePage() {
-  const [table, setTable] = useState<EditableTableData>(() => loadEditableTable(window.localStorage) ?? INITIAL_TABLE)
+  const [table, setTable] = useState<EditableTableData>(() =>
+    normalizeDefaultColumnNames(loadEditableTable(window.localStorage) ?? INITIAL_TABLE),
+  )
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved')
 
   const updateTable = (update: SetStateAction<EditableTableData>) => {
@@ -63,6 +60,7 @@ function TablePage() {
       </header>
       <EditableTable
         table={table}
+        onFontSizeChange={(fontSize) => updateTable((current) => ({ ...current, fontSize }))}
         onAddColumn={() => updateTable((current) => {
           const id = createId('column')
           return addColumn(current, id, `Column ${current.columns.length + 1}`)
@@ -71,6 +69,7 @@ function TablePage() {
         onUpdateColumnName={(columnId, name) => updateTable((current) => updateColumnName(current, columnId, name))}
         onAddRow={() => updateTable((current) => addRow(current, createId('row')))}
         onDeleteRow={(rowId) => updateTable((current) => deleteRow(current, rowId))}
+        onUpdateRowTitle={(rowId, title) => updateTable((current) => updateRowTitle(current, rowId, title))}
         onUpdateCell={(rowId, columnId, value) => updateTable((current) => updateCell(current, rowId, columnId, value))}
       />
     </section>

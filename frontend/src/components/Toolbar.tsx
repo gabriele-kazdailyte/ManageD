@@ -1,6 +1,5 @@
 import { Menu, Tooltip, UnstyledButton } from '@mantine/core'
 import { IconCheck, IconChecklist, IconChevronDown, IconNote, IconTable } from '@tabler/icons-react'
-import { useNavigate } from 'react-router-dom'
 import type { PresetInfo } from '../api/assets'
 import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from './assetRegistry'
 import './Toolbar.css'
@@ -29,9 +28,9 @@ function Toolbar({
 }: ToolbarProps) {
   const todoDefinition = ASSET_CARD_REGISTRY.find((definition) => definition.templateType === 'Todo')!
   const standaloneDefinitions = ASSET_CARD_REGISTRY.filter((definition) => !definition.supportsPresets)
-  const navigate = useNavigate()
   const flowChartDefinition = standaloneDefinitions.find((definition) => definition.templateType === 'FlowChart')
   const noteDefinition = standaloneDefinitions.find((definition) => definition.templateType === 'Note')
+  const tableDefinition = standaloneDefinitions.find((definition) => definition.templateType === 'Table')
 
   const renderAssetTool = (definition: AssetCardDefinition) => (
     <Tooltip key={definition.templateType} label={definition.toolbarLabel} openDelay={200}>
@@ -87,15 +86,19 @@ function Toolbar({
 
       {noteDefinition ? renderAssetTool(noteDefinition) : null}
       {flowChartDefinition ? renderAssetTool(flowChartDefinition) : null}
-      <Tooltip label="Table" openDelay={200}>
-        <UnstyledButton
-          className="toolbar__tool toolbar__tool--table"
-          onClick={() => navigate('/table')}
-          aria-label="Table"
-        >
-          <IconTable size={20} stroke={2} />
-        </UnstyledButton>
-      </Tooltip>
+      {tableDefinition ? (
+        <Tooltip label="Table" openDelay={200}>
+          <UnstyledButton
+            className="toolbar__tool toolbar__tool--table"
+            draggable
+            onDragStart={dragStart(tableDefinition.dragMime, tableDefinition.defaultTitle)}
+            onClick={() => onCreateAsset(tableDefinition)}
+            aria-label="Draggable Table block"
+          >
+            <IconTable size={20} stroke={2} />
+          </UnstyledButton>
+        </Tooltip>
+      ) : null}
     </div>
   )
 }

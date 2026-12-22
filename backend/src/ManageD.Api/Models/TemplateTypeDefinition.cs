@@ -12,6 +12,7 @@ public sealed record TemplateTypeDefinition(
             [TemplateType.Todo] = new(true, false, 0, true),
             [TemplateType.Note] = new(false, true, 5000, false),
             [TemplateType.FlowChart] = new(false, true, 50000, false),
+            [TemplateType.Table] = new(false, true, 50000, false),
         };
 
     public static TemplateTypeDefinition For(TemplateType templateType)
