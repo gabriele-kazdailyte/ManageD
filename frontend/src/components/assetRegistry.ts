@@ -1,14 +1,13 @@
 import type { ComponentType } from 'react'
 import type { NodeTypes } from '@xyflow/react'
-import { IconChecklist, IconNote } from '@tabler/icons-react'
+import { IconChecklist, IconNote, IconTable } from '@tabler/icons-react'
 import type { TemplateType } from '../api/assets'
 import { MIN_CARD_HEIGHT, MIN_CARD_WIDTH, MIN_FLOWCHART_HEIGHT, MIN_FLOWCHART_WIDTH } from './board/boardModel'
 import FlowChartNode from './board/FlowChartNode'
 import NoteNode from './board/NoteNode'
 import TodoNode from './board/TodoNode'
+import TableNode from './board/TableNode'
 import FlowChartToolIcon from './FlowChartToolIcon'
-import type { ComponentType } from 'react'
-import { IconTable, type TablerIcon } from '@tabler/icons-react'
 
 export type AssetCardIcon = ComponentType<{ size?: number; stroke?: number }>
 
@@ -23,7 +22,7 @@ export type AssetCardDefinition = {
   defaultTitle: string
   supportsPresets: boolean
   openOnCreate: boolean
-  toolbarIcon?: TablerIcon | typeof FlowChartToolbarIcon
+  toolbarIcon?: AssetCardIcon
 }
 
 export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
@@ -63,11 +62,14 @@ export const ASSET_CARD_REGISTRY: readonly AssetCardDefinition[] = [
     defaultTitle: 'Flow Chart',
     supportsPresets: false,
     openOnCreate: true,
-    toolbarIcon: FlowChartToolbarIcon,
+    toolbarIcon: FlowChartToolIcon,
   },
   {
     templateType: 'Table',
-    nodeType: 'table',
+    node: TableNode,
+    icon: IconTable,
+    minSize: { width: MIN_CARD_WIDTH, height: MIN_CARD_HEIGHT },
+    minimapColor: '#cfe4e4',
     dragMime: 'application/table',
     toolbarLabel: 'Table',
     defaultTitle: 'Table',

@@ -9,7 +9,7 @@ describe('asset card registry', () => {
 
   it('has one entry per card type', () => {
     const types = ASSET_CARD_REGISTRY.map((definition) => definition.templateType)
-    expect(types).toEqual(['Todo', 'Note', 'FlowChart'])
+    expect(types).toEqual(['Todo', 'Note', 'FlowChart', 'Table'])
   })
 
   it('gives every card type its own node component on the board', () => {

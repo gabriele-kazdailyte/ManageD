@@ -1,5 +1,5 @@
 import { Menu, Tooltip, UnstyledButton } from '@mantine/core'
-import { IconCheck, IconChecklist, IconChevronDown, IconNote, IconTable } from '@tabler/icons-react'
+import { IconCheck, IconChevronDown } from '@tabler/icons-react'
 import type { PresetInfo } from '../api/assets'
 import { ASSET_CARD_REGISTRY, type AssetCardDefinition } from './assetRegistry'
 import './Toolbar.css'
