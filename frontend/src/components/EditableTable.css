@@ -79,6 +79,7 @@
 .editable-table__grid th,
 .editable-table__grid td {
   width: 180px;
+  overflow: hidden;
   border-right: 1px solid var(--divider);
   border-bottom: 1px solid var(--divider);
   background: var(--surface);
@@ -87,25 +88,24 @@
 
 .editable-table__grid th {
   position: relative;
-  background: var(--panel);
+  background: var(--surface);
 }
 
-.editable-table__row-title-heading,
-.editable-table__row-title {
-  width: 110px;
-  min-width: 110px;
-  max-width: 110px;
-  background: var(--panel);
-  font-weight: 400;
+.editable-table__row-name-heading,
+.editable-table__row-name {
+  min-width: 80px;
+  max-width: 300px;
+  background: var(--surface);
 }
 
-.editable-table__row-title input {
+.editable-table__row-name input {
   width: 100%;
+  min-width: 0;
   border: 0;
   background: transparent;
   color: var(--text-h);
   font: var(--table-font-size, 12pt)/1 var(--sans);
-  font-weight: 400;
+  box-sizing: border-box;
 }
 
 .editable-table__grid tr:last-child td {
@@ -141,9 +141,9 @@
 .editable-table__column-resizer {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: 0;
   bottom: 0;
-  width: 6px;
+  width: 3px;
   cursor: col-resize;
   touch-action: none;
 }
@@ -151,9 +151,9 @@
 .editable-table__row-resizer {
   position: absolute;
   right: 0;
-  bottom: -3px;
+  bottom: 0;
   left: 0;
-  height: 6px;
+  height: 3px;
   cursor: row-resize;
   touch-action: none;
 }

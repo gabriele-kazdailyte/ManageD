@@ -43,18 +43,11 @@ function EditableTable(props: EditableTableProps) {
           onUpdateColumnName: props.columns.onUpdateColumnName,
           onUpdateCell: props.columns.onUpdateCell,
         }}
-        rowActions={{
-          onDeleteRow: props.structure.onDeleteRow,
-          onUpdateRowTitle: props.rows.onUpdateRowTitle,
-        }}
+        rowActions={props.rows}
+        onDeleteRow={props.structure.onDeleteRow}
         onBeginColumnResize={beginColumnResize}
         onBeginRowResize={beginRowResize}
       />
-      {props.table.rows.length === 0 ? (
-        <div className="editable-table__empty">
-          No rows yet. <button type="button" onClick={props.structure.onAddRow}>Add a row</button>
-        </div>
-      ) : null}
     </div>
   )
 }

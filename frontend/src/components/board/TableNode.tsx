@@ -7,11 +7,15 @@ import type { EditableTableData } from '../editableTableModel'
 
 function tableDimensions(content: string) {
   try {
-    const table = JSON.parse(content) as { columns?: unknown[]; rows?: unknown[]; fontSize?: number }
+    const table = JSON.parse(content) as { columns?: unknown[]; rows?: Array<{ title?: string }> ; fontSize?: number }
     const columnCount = Array.isArray(table.columns) ? table.columns.length : 0
     const rowCount = Array.isArray(table.rows) ? table.rows.length : 0
+    const rowNameLength = Array.isArray(table.rows)
+      ? table.rows.reduce((longest, row, index) => Math.max(longest, (row.title ?? `Row ${index + 1}`).length), 0)
+      : 0
+    const rowNameWidth = Math.min(300, Math.max(80, rowNameLength * ((table.fontSize ?? 12) * 0.64) + 18))
     return {
-      width: Math.min(1200, Math.max(360, columnCount * 180 + 158)),
+      width: Math.min(1200, Math.max(360, columnCount * 180 + rowNameWidth + 48)),
       height: Math.min(1200, Math.max(210, 82 + rowCount * (38 * ((table.fontSize ?? 12) / 12)))),
     }
   } catch {
@@ -38,8 +42,13 @@ function TableNode({ data, selected, id }: NodeProps<AssetNode>) {
   }, [asset.noteContent, id, updateNodeInternals])
 
   const handleTableChange = (table: EditableTableData) => {
+    const rowNameLength = table.rows.reduce(
+      (longest, row, index) => Math.max(longest, (row.title ?? `Row ${index + 1}`).length),
+      0,
+    )
+    const rowNameWidth = Math.min(300, Math.max(80, rowNameLength * ((table.fontSize ?? 12) * 0.64) + 18))
     setDimensions({
-      width: Math.min(1200, Math.max(360, table.columns.length * 180 + 158)),
+      width: Math.min(1200, Math.max(360, table.columns.length * 180 + rowNameWidth + 48)),
       height: Math.min(1200, Math.max(210, 82 + table.rows.length * (38 * ((table.fontSize ?? 12) / 12)))),
     })
     window.requestAnimationFrame(() => updateNodeInternals(id))

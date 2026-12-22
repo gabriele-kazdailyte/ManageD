@@ -8,7 +8,6 @@ export type EditableTableColumnActions = {
 }
 
 export type EditableTableRowActions = {
-  onDeleteRow: (rowId: string) => void
   onUpdateRowTitle: (rowId: string, title: string) => void
 }
 
@@ -19,6 +18,7 @@ type EditableTableGridProps = {
   rowHeights: Record<string, number>
   columnActions: EditableTableColumnActions
   rowActions: EditableTableRowActions
+  onDeleteRow: (rowId: string) => void
   onBeginColumnResize: (event: React.PointerEvent, columnId: string) => void
   onBeginRowResize: (event: React.PointerEvent, rowId: string) => void
 }
@@ -30,21 +30,35 @@ export default function EditableTableGrid({
   rowHeights,
   columnActions,
   rowActions,
+  onDeleteRow,
   onBeginColumnResize,
   onBeginRowResize,
 }: EditableTableGridProps) {
+  const longestRowName = table.rows.reduce(
+    (longest, row, index) => Math.max(longest, (row.title ?? `Row ${index + 1}`).length),
+    0,
+  )
+  const rowNameWidth = Math.min(300, Math.max(80, longestRowName * (fontSize * 0.64) + 18))
+
   return (
     <div className="editable-table__scroll">
       <table
         className="editable-table__grid"
         style={{
           '--table-font-size': `${fontSize}pt`,
-          width: table.columns.reduce((total, column) => total + (columnWidths[column.id] ?? 180), 158),
+          width: table.columns.reduce(
+            (total, column) => total + (columnWidths[column.id] ?? 180),
+            rowNameWidth + 48,
+          ),
         } as React.CSSProperties}
       >
         <thead>
           <tr>
-            <th className="editable-table__row-title-heading">Row title</th>
+            <th
+              className="editable-table__row-name-heading"
+              aria-label="Row names"
+              style={{ width: rowNameWidth }}
+            />
             {table.columns.map((column) => (
               <th key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
                 <div className="editable-table__header">
@@ -76,9 +90,9 @@ export default function EditableTableGrid({
         <tbody>
           {table.rows.map((row, rowIndex) => (
             <tr key={row.id} style={{ height: rowHeights[row.id] ?? 34 }}>
-              <td className="editable-table__row-title">
+              <td className="editable-table__row-name" style={{ width: rowNameWidth }}>
                 <input
-                  aria-label={`Row ${rowIndex + 1} title`}
+                  aria-label={`Name for row ${rowIndex + 1}`}
                   value={row.title ?? `Row ${rowIndex + 1}`}
                   onChange={(event) => rowActions.onUpdateRowTitle(row.id, event.currentTarget.value)}
                 />
@@ -96,7 +110,7 @@ export default function EditableTableGrid({
                 <button
                   type="button"
                   className="editable-table__icon-button"
-                  onClick={() => rowActions.onDeleteRow(row.id)}
+                  onClick={() => onDeleteRow(row.id)}
                   aria-label={`Delete row ${rowIndex + 1}`}
                 >
                   <IconTrash size={15} />
