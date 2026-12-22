@@ -36,6 +36,9 @@
 .toolbar__tool--table {
   background: var(--accent-bg);
   color: var(--accent-hover);
+.toolbar__tool--flowchart {
+  background: var(--ws-blue-bg);
+  color: var(--ws-blue-text);
 }
 
 .toolbar__tool:hover {

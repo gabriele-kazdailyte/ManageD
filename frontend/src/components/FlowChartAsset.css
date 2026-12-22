@@ -1,46 +1,22 @@
-.flow-chart {
-  width: 100%;
-  height: 100%;
-  min-height: 180px;
-  padding: 12px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
+/* The flow chart card reuses .asset-card; only its colours and body live here. */
+.asset-card--flow {
+  --card-head: #dff0f4;
+  --card-ink: #1d5f7a;
+  min-width: 280px;
+  min-height: 200px;
 }
 
-.flow-chart__header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.asset-node--sized .asset-card--flow {
+  min-height: 0;
 }
 
-.flow-chart__header h2 {
-  margin: 0;
-  color: var(--text-h);
-  font-size: 15px;
+.asset-card--flow .asset-card__icon {
+  background: var(--ws-blue-bg);
+  color: var(--card-ink);
 }
 
-.flow-chart__edit {
-  margin-left: auto;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: var(--bg);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.flow-chart__delete {
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 18px;
-  cursor: pointer;
+.asset-card--flow .asset-card__head {
+  border-bottom: 1px solid rgba(28, 43, 43, 0.08);
 }
 
 .flow-chart__blank {
@@ -48,9 +24,11 @@
   min-height: 115px;
   display: grid;
   place-items: center;
+  padding: 0 16px 16px;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--t-body);
   text-align: center;
+  text-wrap: balance;
 }
 
 .flow-chart__preview {
@@ -59,13 +37,15 @@
   width: 100%;
   min-height: 110px;
   overflow: hidden;
-  border-radius: 8px;
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--border) 0.8px, transparent 0.8px);
+  background-size: 14px 14px;
 }
 
 .flow-chart__preview-line {
-  stroke: var(--text);
-  stroke-width: 4;
-  opacity: 0.7;
+  color: var(--text);
+  stroke: currentColor;
+  stroke-width: 5;
 }
 
 .flow-chart__preview-shape {
@@ -78,95 +58,194 @@
   fill: var(--accent-bg);
   stroke: currentColor;
   stroke-width: 5;
+  stroke-linejoin: round;
 }
 
 .flow-chart__preview-shape text {
   fill: var(--text-h);
+  font-family: var(--sans);
+  font-weight: 500;
 }
 
-.flow-editor__shape:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+.flow-editor__shape:focus {
+  outline: none;
 }
 
+.flow-editor__shape:focus-visible rect,
+.flow-editor__shape:focus-visible ellipse,
+.flow-editor__shape:focus-visible polygon {
+  stroke: var(--text-h);
+  stroke-width: 3.5;
+}
+
+
+/* The editor: the workspace page's top bar and tool tiles, over a full-bleed canvas. */
 .flow-editor {
   position: fixed;
   z-index: 10000;
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  box-sizing: border-box;
   background: var(--panel);
   color: var(--text);
   font: inherit;
+  font-size: var(--t-body);
 }
 
-.flow-editor__header,
-.flow-editor__toolbar {
+.flow-editor__topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 20px;
+  flex: 0 0 auto;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.flow-editor__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--accent-bg);
+  color: var(--accent-hover);
+}
+
+.flow-editor__title {
+  margin: 0;
+  max-width: min(40vw, 460px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--heading);
+  font-size: var(--t-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-h);
+}
+
+.flow-editor__divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.flow-editor__tools {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.flow-editor__header {
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.flow-editor__header h2 {
-  margin: 0;
+.flow-editor__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
   color: var(--text-h);
-  font-size: 20px;
-}
-
-.flow-editor__warning {
-  margin: 0 auto 0 12px;
-  color: var(--text);
-  font-size: 12px;
-}
-
-.flow-editor button,
-.flow-editor select,
-.flow-editor input {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 7px 10px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-}
-
-.flow-editor button {
   cursor: pointer;
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
 }
 
-.flow-editor button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-bg);
+.flow-editor__tool:hover {
+  transform: translateY(-1px) rotate(-3deg);
 }
 
-.flow-editor__toolbar {
-  padding-bottom: 12px;
+.flow-editor__tool:active {
+  transform: scale(0.96);
 }
 
-.flow-editor__workspace {
+.flow-editor__tool:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+.flow-editor__tool--rectangle { background: var(--accent-bg); color: var(--accent-hover); }
+.flow-editor__tool--oval { background: var(--ws-blue-bg); color: var(--ws-blue-text); }
+.flow-editor__tool--rhombus { background: var(--ws-mint-bg); color: var(--ws-mint-text); }
+.flow-editor__tool--triangle { background: #fdf3c4; color: #4a3b00; }
+.flow-editor__tool--connect { background: #fff; box-shadow: inset 0 0 0 1px var(--border); }
+
+.flow-editor__tool[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: none;
+}
+
+.flow-editor__spacer {
   flex: 1;
-  display: flex;
+}
+
+.flow-editor__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-cap);
+  color: var(--text);
+}
+
+.flow-editor__status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5fb98a;
+}
+
+.flow-editor__status[data-saving]::before {
+  background: #e0a526;
+}
+
+.flow-editor__stage {
+  position: relative;
+  flex: 1;
   min-height: 0;
-  gap: 12px;
+  min-width: 0;
+}
+
+.flow-editor__bubble {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--text-h);
+  color: #fff;
+  font-size: var(--t-cap);
+  font-weight: 600;
+}
+
+.flow-editor__alert {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(420px, calc(100% - 32px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: var(--t-cap);
+  font-weight: 600;
 }
 
 .flow-editor__canvas {
-  flex: 1;
-  min-width: 0;
+  display: block;
+  width: 100%;
   height: 100%;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background-color: var(--bg);
-  background-image: radial-gradient(var(--border) 0.8px, transparent 0.8px);
-  background-size: 20px 20px;
+  background-color: var(--panel);
+  background-image: radial-gradient(#d9d8cd 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
   touch-action: none;
 }
 
@@ -188,43 +267,55 @@
 .flow-editor__shape polygon {
   fill: var(--bg);
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(28, 43, 43, 0.14));
 }
 
 .flow-editor__shape--selected rect,
 .flow-editor__shape--selected ellipse,
 .flow-editor__shape--selected polygon {
-  fill: var(--accent-bg);
+  stroke: var(--text-h);
   stroke-width: 3;
+  filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 6px rgba(56, 128, 135, 0.55));
 }
 
 .flow-editor__shape text {
   fill: var(--text-h);
+  font-family: var(--sans);
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.flow-editor__shape .flow-editor__frame {
+  fill: none;
+  stroke: var(--accent);
+  filter: none;
   pointer-events: none;
 }
 
 .flow-editor__resize-handle {
-  fill: var(--accent);
-  stroke: var(--bg);
-  stroke-width: 2;
-  cursor: nwse-resize;
+  fill: #fff;
+  stroke: var(--text-h);
+  filter: drop-shadow(0 1px 2px rgba(28, 43, 43, 0.3));
 }
 
 .flow-editor__resize-handle:focus {
-  outline: 2px solid var(--text-h);
-  outline-offset: 2px;
+  outline: none;
+  fill: var(--accent-bg);
 }
 
 .flow-editor__line {
-  stroke: var(--text);
-  stroke-width: 2;
+  color: var(--text);
+  stroke: currentColor;
+  stroke-width: 2.5;
   cursor: pointer;
   pointer-events: stroke;
 }
 
 .flow-editor__line--selected {
-  stroke: var(--accent);
-  stroke-width: 3;
+  color: var(--accent);
+  stroke-width: 3.5;
 }
 
 .flow-editor__empty {
@@ -233,60 +324,159 @@
   text-anchor: middle;
 }
 
-.flow-editor__properties {
-  width: min(230px, 25vw);
-  flex: 0 0 min(230px, 25vw);
+
+/* Properties: a card like the ones on the board, shown only while something is selected. */
+.flow-editor .flow-editor__card {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  right: 20px;
+  width: 272px;
+  height: auto;
+  max-height: calc(100% - 40px);
+  min-height: 0;
   overflow: auto;
 }
 
-.flow-editor__properties label {
+.flow-editor__card-body {
+  padding: 4px 16px 16px;
+}
+
+.flow-editor__field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 14px;
-  font-size: 13px;
+  margin-top: 14px;
 }
 
-.flow-editor__properties input[type="range"] {
-  width: 100%;
-  padding: 0;
-  accent-color: var(--accent);
+.flow-editor__label {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--t-cap);
+  font-weight: 600;
+  color: var(--text-h);
 }
 
-.flow-editor__properties input[type="number"] {
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.flow-editor__properties input[type="color"] {
-  box-sizing: border-box;
-  width: 48px;
-  height: 36px;
-  padding: 3px;
-}
-
-.flow-editor__properties output {
+.flow-editor__label output {
+  font-weight: 500;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
-.flow-editor__properties p {
+.flow-editor__card input[type="text"],
+.flow-editor__card input[type="number"],
+.flow-editor__card select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: var(--t-body);
+}
+
+.flow-editor__card input:focus-visible,
+.flow-editor__card select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.flow-editor__card input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.flow-editor__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flow-editor__swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(28, 43, 43, 0.18);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--text);
   font-size: 13px;
-  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+/* Keeps the touch target at 34px without growing the dot. */
+.flow-editor__swatch::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.flow-editor__swatch:hover {
+  transform: scale(1.08);
+}
+
+.flow-editor__swatch:active {
+  transform: scale(0.96);
+}
+
+.flow-editor__swatch[aria-pressed="true"],
+.flow-editor__swatch:focus-visible {
+  outline: 2px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+/* The native colour input, drawn as one more dot: any colour outside the palette. */
+.flow-editor__swatches input[type="color"] {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(28, 43, 43, 0.18);
+  border-radius: 50%;
+  background: conic-gradient(#ef8f84, #ffd166, #8fd3c1, #8ec5f0, #c4b0f0, #ef8f84);
+  cursor: pointer;
+  appearance: none;
+  overflow: hidden;
+}
+
+.flow-editor__swatches input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.flow-editor__swatches input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; opacity: 0; }
+
+.flow-editor__hint {
+  margin: 0;
+  font-size: var(--t-cap);
+  color: var(--text);
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-editor__tool,
+  .flow-editor__swatch {
+    transition: none;
+  }
 }
 
 @media (max-width: 650px) {
-  .flow-editor {
-    padding: 10px;
+  .flow-editor__topbar {
+    padding: 0 12px;
+    gap: 8px;
   }
 
-  .flow-editor__workspace {
-    flex-direction: column;
+  .flow-editor__title,
+  .flow-editor__divider {
+    display: none;
   }
 
-  .flow-editor__properties {
+  .flow-editor .flow-editor__card {
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
     width: auto;
-    flex: 0 0 auto;
-    max-height: 150px;
+    max-height: 45%;
   }
 }

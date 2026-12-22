@@ -86,11 +86,97 @@ export function parseDiagram(content: string): Diagram {
   return candidate as Diagram
 }
 
+// The part of the canvas a diagram occupies, with some air around it, for cards that show it "fit to content".
+// It never gets smaller than MIN_FIT_WIDTH x MIN_FIT_HEIGHT (a lone small shape is not blown up) and stays inside the canvas.
+const FIT_PADDING = 48
+const MIN_FIT_WIDTH = 480
+const MIN_FIT_HEIGHT = 288
+export function diagramBounds(diagram: Diagram) {
+  if (diagram.shapes.length === 0) return { x: 0, y: 0, width: CANVAS_WIDTH, height: CANVAS_HEIGHT }
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
+  for (const shape of diagram.shapes) {
+    const size = shapeSize(shape)
+    left = Math.min(left, shape.x)
+    top = Math.min(top, shape.y)
+    right = Math.max(right, shape.x + size.width)
+    bottom = Math.max(bottom, shape.y + size.height)
+  }
+  // Keep the canvas's 5:3 shape, so the card fills evenly whichever way the content is stretched.
+  const ratio = CANVAS_WIDTH / CANVAS_HEIGHT
+  let width = Math.max(MIN_FIT_WIDTH, right - left + 2 * FIT_PADDING)
+  let height = Math.max(MIN_FIT_HEIGHT, bottom - top + 2 * FIT_PADDING)
+  if (width / height < ratio) width = height * ratio
+  else height = width / ratio
+  width = Math.min(width, CANVAS_WIDTH)
+  height = Math.min(height, CANVAS_HEIGHT)
+  const x = Math.min(Math.max(0, (left + right) / 2 - width / 2), CANVAS_WIDTH - width)
+  const y = Math.min(Math.max(0, (top + bottom) / 2 - height / 2), CANVAS_HEIGHT - height)
+  return { x, y, width, height }
+}
+
 export function shapeSize(shape: DiagramShape) {
   return {
-    width: shape.width ?? (shape.type === 'rectangle' ? 180 : 150),
-    height: shape.height ?? (shape.type === 'triangle' ? 100 : 80),
+    width: Math.max(MIN_SHAPE_WIDTH, shape.width ?? (shape.type === 'rectangle' ? 180 : 150)),
+    height: Math.max(MIN_SHAPE_HEIGHT, shape.height ?? (shape.type === 'triangle' ? 100 : 80)),
   }
+}
+
+// Where a line from the shape's centre toward `target` leaves the shape's outline, so lines (and their
+// arrowheads) end at the edge instead of disappearing under the shape.
+export function edgePoint(shape: DiagramShape, target: { x: number; y: number }, gap = 3) {
+  const { width: w, height: h } = shapeSize(shape)
+  const cx = shape.x + w / 2
+  const cy = shape.y + h / 2
+  const dx = target.x - cx
+  const dy = target.y - cy
+  const length = Math.hypot(dx, dy)
+  if (length === 0) return { x: cx, y: cy }
+  let t: number
+  if (shape.type === 'oval') {
+    t = 1 / Math.hypot(dx / (w / 2), dy / (h / 2))
+  } else if (shape.type === 'rectangle') {
+    t = Math.min(dx === 0 ? Infinity : w / 2 / Math.abs(dx), dy === 0 ? Infinity : h / 2 / Math.abs(dy))
+  } else {
+    const polygon = shape.type === 'rhombus'
+      ? [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]]
+      : [[w / 2, 0], [w, h], [0, h]]
+    t = Infinity
+    polygon.forEach(([ax, ay], index) => {
+      const [bx, by] = polygon[(index + 1) % polygon.length]
+      const ex = bx - ax
+      const ey = by - ay
+      const denominator = dx * ey - dy * ex
+      if (denominator === 0) return
+      const px = ax + shape.x - cx
+      const py = ay + shape.y - cy
+      const along = (px * ey - py * ex) / denominator
+      const edge = (px * dy - py * dx) / denominator
+      if (along > 0 && edge >= 0 && edge <= 1) t = Math.min(t, along)
+    })
+    if (!Number.isFinite(t)) t = 0
+  }
+  const distance = t * length + gap
+  return { x: cx + (dx / length) * distance, y: cy + (dy / length) * distance }
+}
+
+export function lineEnds(from: DiagramShape, to: DiagramShape) {
+  return { start: edgePoint(from, shapeCenter(to)), end: edgePoint(to, shapeCenter(from)) }
+}
+
+// The line's two end points. An end with an arrowhead stops `inset` short of the tip, at the head's base, so the
+// stroke does not poke out past the point of the arrow.
+export function lineSegment(line: Pick<DiagramLine, 'startArrow' | 'endArrow'>, from: DiagramShape, to: DiagramShape, inset: number) {
+  const { start, end } = lineEnds(from, to)
+  const length = Math.hypot(end.x - start.x, end.y - start.y)
+  if (length === 0) return { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
+  const ux = (end.x - start.x) / length
+  const uy = (end.y - start.y) / length
+  const startCut = line.startArrow ? Math.min(inset, length / 2) : 0
+  const endCut = line.endArrow ? Math.min(inset, length / 2) : 0
+  return { x1: start.x + ux * startCut, y1: start.y + uy * startCut, x2: end.x - ux * endCut, y2: end.y - uy * endCut }
 }
 
 export function shapeCenter(shape: DiagramShape) {

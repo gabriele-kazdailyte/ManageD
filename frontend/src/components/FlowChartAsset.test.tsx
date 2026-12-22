@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AssetSnapshot } from '../api/assets'
 import FlowChartAsset from './FlowChartAsset'
+import { render } from '../test/render'
 
 const asset: AssetSnapshot = {
   id: 'chart-1',
@@ -385,4 +386,51 @@ it('moves a shape and saves its new position', async () => {
   const savedDiagram = JSON.parse(onUpdate.mock.calls[0][1].noteContent)
   expect(savedDiagram.shapes[0].x).toBeCloseTo(400)
   expect(savedDiagram.shapes[0].y).toBeCloseTo(220)
+})
+
+it('offers text colours as dots, marks the current one, and can go back to the default', () => {
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add square / rectangle' }))
+
+  const swatches = within(screen.getByRole('group', { name: 'Text colour' })).getAllByRole('button')
+  expect(swatches.length).toBeGreaterThanOrEqual(9)
+  expect(screen.getByRole('button', { name: 'Use default text colour' }).getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Text colour #8e211a' }))
+  expect(screen.getByRole('button', { name: 'Text colour #8e211a' }).getAttribute('aria-pressed')).toBe('true')
+  expect(document.querySelector<SVGTextElement>('.flow-editor__shape text')?.style.fill).toBe('rgb(142, 33, 26)')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Use default text colour' }))
+  expect(screen.getByRole('button', { name: 'Text colour #8e211a' }).getAttribute('aria-pressed')).toBe('false')
+})
+
+it('zooms the card preview and the editor to the content of a saved chart', () => {
+  const savedAsset: AssetSnapshot = {
+    ...asset,
+    noteContent: JSON.stringify({
+      shapes: [
+        { id: 'a', type: 'rectangle', text: 'A', x: 500, y: 300 },
+        { id: 'b', type: 'oval', text: 'B', x: 700, y: 300 },
+      ],
+      lines: [],
+    }),
+  }
+  render(<FlowChartAsset asset={savedAsset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+
+  const box = (svg: Element | null) => svg?.getAttribute('viewBox')?.split(' ').map(Number) ?? []
+  const [, , previewWidth] = box(screen.getByRole('img', { name: 'Flow chart diagram preview' }))
+  expect(previewWidth).toBeLessThan(1200)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  const [x, , width] = box(document.querySelector('.flow-editor__canvas'))
+  expect(width).toBeLessThan(1200)
+  expect(x).toBeLessThanOrEqual(500)
+  expect(x + width).toBeGreaterThanOrEqual(850)
+})
+
+it('opens an empty chart on the whole canvas', () => {
+  render(<FlowChartAsset asset={asset} isDeleting={false} onDelete={() => {}} onUpdate={() => {}} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(document.querySelector('.flow-editor__canvas')?.getAttribute('viewBox')).toBe('0 0 1200 720')
 })
