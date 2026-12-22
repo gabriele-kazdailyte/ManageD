@@ -22,8 +22,19 @@
 }
 
 .board .react-flow__node {
-  width: 260px;
   border-radius: 22px;
+}
+
+.board .react-flow__node-Table,
+.board .react-flow__node-table {
+  width: auto;
+  height: auto;
+}
+
+.board .react-flow__node.selected .table-asset {
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 5px;
+  border-radius: 16px;
 }
 
 /* A selected card gets a dashed outline, and the resize handles show on it. */

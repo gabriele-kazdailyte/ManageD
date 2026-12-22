@@ -71,7 +71,7 @@ describe('EditableTable', () => {
     await user.clear(fontSize)
     await user.type(fontSize, '16')
     await user.tab()
-    expect(onFontSizeChange).toHaveBeenCalled()
+    expect(onFontSizeChange).toHaveBeenCalledWith(16)
   })
 
   it('renders an empty table', () => {

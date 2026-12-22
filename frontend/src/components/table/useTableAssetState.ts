@@ -7,11 +7,13 @@ export function useTableAssetState(
   asset: AssetSnapshot,
   onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void,
   onTableChange?: (table: EditableTableData) => void,
+  isDeleting = false,
 ) {
   const [table, setTable] = useState(() => parseEditableTableContent(asset.noteContent))
   const tableRef = useRef(table)
   const tableDirtyRef = useRef(false)
   const saveTimeoutRef = useRef<number | null>(null)
+  const isDeletingRef = useRef(false)
   const assetRef = useRef(asset)
   const onUpdateRef = useRef(onUpdate)
 
@@ -19,6 +21,16 @@ export function useTableAssetState(
     assetRef.current = asset
     onUpdateRef.current = onUpdate
   }, [asset, onUpdate])
+
+  useEffect(() => {
+    if (isDeleting) {
+      isDeletingRef.current = true
+      if (saveTimeoutRef.current !== null) {
+        window.clearTimeout(saveTimeoutRef.current)
+        saveTimeoutRef.current = null
+      }
+    }
+  }, [isDeleting])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -32,11 +44,19 @@ export function useTableAssetState(
   }, [asset.noteContent])
 
   useEffect(() => () => {
-    if (saveTimeoutRef.current !== null) {
+    if (saveTimeoutRef.current !== null && !isDeletingRef.current) {
       window.clearTimeout(saveTimeoutRef.current)
       onUpdateRef.current(assetRef.current, { noteContent: serializeEditableTable(tableRef.current) })
     }
   }, [])
+
+  const markDeleting = () => {
+    isDeletingRef.current = true
+    if (saveTimeoutRef.current !== null) {
+      window.clearTimeout(saveTimeoutRef.current)
+      saveTimeoutRef.current = null
+    }
+  }
 
   const update = (updateAction: SetStateAction<EditableTableData>) => {
     const next = typeof updateAction === 'function'
@@ -53,7 +73,7 @@ export function useTableAssetState(
     }, 500)
   }
 
-  return { table, update }
+  return { table, update, markDeleting }
 }
 
 export function useTableTitle(asset: AssetSnapshot, onUpdate: (asset: AssetSnapshot, delta: AssetDelta) => void) {

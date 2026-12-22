@@ -1,5 +1,12 @@
 import { IconTrash } from '@tabler/icons-react'
 import type { EditableTableData } from '../editableTableModel'
+import {
+  TABLE_EDITOR_PADDING,
+  TABLE_EDITOR_BORDER,
+  TABLE_ROW_ACTION_WIDTH,
+  TABLE_RIGHT_EDGE_GUARD,
+  rowNameWidth,
+} from './tableDimensions'
 
 export type EditableTableColumnActions = {
   onDeleteColumn: (columnId: string) => void
@@ -34,11 +41,7 @@ export default function EditableTableGrid({
   onBeginColumnResize,
   onBeginRowResize,
 }: EditableTableGridProps) {
-  const longestRowName = table.rows.reduce(
-    (longest, row, index) => Math.max(longest, (row.title ?? `Row ${index + 1}`).length),
-    0,
-  )
-  const rowNameWidth = Math.min(300, Math.max(80, longestRowName * (fontSize * 0.64) + 18))
+  const rowNameColumnWidth = rowNameWidth(table)
 
   return (
     <div className="editable-table__scroll">
@@ -48,7 +51,7 @@ export default function EditableTableGrid({
           '--table-font-size': `${fontSize}pt`,
           width: table.columns.reduce(
             (total, column) => total + (columnWidths[column.id] ?? 180),
-            rowNameWidth + 48,
+            rowNameColumnWidth + TABLE_ROW_ACTION_WIDTH + TABLE_EDITOR_PADDING + TABLE_EDITOR_BORDER + TABLE_RIGHT_EDGE_GUARD,
           ),
         } as React.CSSProperties}
       >
@@ -57,7 +60,7 @@ export default function EditableTableGrid({
             <th
               className="editable-table__row-name-heading"
               aria-label="Row names"
-              style={{ width: rowNameWidth }}
+              style={{ width: rowNameColumnWidth }}
             />
             {table.columns.map((column) => (
               <th key={column.id} style={{ width: columnWidths[column.id] ?? 180 }}>
@@ -90,7 +93,7 @@ export default function EditableTableGrid({
         <tbody>
           {table.rows.map((row, rowIndex) => (
             <tr key={row.id} style={{ height: rowHeights[row.id] ?? 34 }}>
-              <td className="editable-table__row-name" style={{ width: rowNameWidth }}>
+              <td className="editable-table__row-name" style={{ width: rowNameColumnWidth }}>
                 <input
                   aria-label={`Name for row ${rowIndex + 1}`}
                   value={row.title ?? `Row ${rowIndex + 1}`}

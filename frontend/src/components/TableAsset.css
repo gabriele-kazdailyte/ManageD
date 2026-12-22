@@ -6,7 +6,7 @@
   flex-direction: column;
   overflow: visible;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--bg);
   box-shadow: var(--shadow);
 }
@@ -27,7 +27,7 @@
   padding: 2px 4px;
   background: transparent;
   color: var(--text-h);
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 700;
   outline: none;
 }
@@ -42,7 +42,13 @@
 
 .table-asset__title-icon {
   flex: 0 0 auto;
-  color: var(--accent);
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent-hover);
 }
 
 .table-asset__title:hover {
@@ -64,20 +70,21 @@
   border-radius: 6px;
   padding: 0;
   background: var(--surface);
-  color: var(--danger-text);
+  color: var(--text);
   cursor: pointer;
 }
 
 .table-asset__delete:hover,
 .table-asset__delete:focus-visible {
-  background: var(--danger-bg);
+  background: var(--panel);
+  color: var(--text-h);
 }
 
 .table-asset__editor {
   min-height: 0;
   flex: 0 0 auto;
   overflow: visible;
-  padding: 6px;
+  padding: 8px;
   scrollbar-width: none;
 }
 
@@ -90,8 +97,10 @@
 }
 
 .table-asset__editor .editable-table {
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
+  background: transparent;
 }
 
 .table-asset__editor .editable-table__actions {

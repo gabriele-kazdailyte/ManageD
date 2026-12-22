@@ -52,7 +52,7 @@ export default function EditableTableToolbar({
             }}
             aria-label="Table font size in points"
           />
-          <span>pt</span>
+          <span className="editable-table__point-label">pt</span>
         </label>
       ) : null}
     </div>

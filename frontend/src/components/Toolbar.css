@@ -34,7 +34,7 @@
 }
 
 .toolbar__tool--table {
-  background: var(--accent-bg);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
   color: var(--accent-hover);
 }
 

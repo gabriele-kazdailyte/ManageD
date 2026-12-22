@@ -1,7 +1,7 @@
 .editable-table {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--shadow);
   overflow: hidden;
 }
@@ -33,6 +33,11 @@
   background: var(--surface);
   color: var(--text-h);
   box-sizing: border-box;
+}
+
+.editable-table__point-label {
+  font-size: 16px;
+  font-weight: 800;
 }
 
 .editable-table__button {
@@ -104,8 +109,12 @@
   border: 0;
   background: transparent;
   color: var(--text-h);
-  font: var(--table-font-size, 12pt)/1 var(--sans);
+  font: max(9pt, calc(var(--table-font-size, 12pt) * 0.75))/1 var(--sans);
   box-sizing: border-box;
+}
+
+.editable-table__grid th input {
+  font: max(9pt, calc(var(--table-font-size, 12pt) * 0.75))/1 var(--sans);
 }
 
 .editable-table__grid tr:last-child td {

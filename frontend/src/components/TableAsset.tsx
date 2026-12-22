@@ -31,7 +31,7 @@ function createId(prefix: string) {
 }
 
 export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTableChange, getZoom }: TableAssetProps) {
-  const { table, update } = useTableAssetState(asset, onUpdate, onTableChange)
+  const { table, update, markDeleting } = useTableAssetState(asset, onUpdate, onTableChange, isDeleting)
   const { titleDraft, setTitleDraft, commitTitle } = useTableTitle(asset, onUpdate)
 
   return (
@@ -41,7 +41,10 @@ export default function TableAsset({ asset, isDeleting, onDelete, onUpdate, onTa
         <button
           type="button"
           className="table-asset__delete nodrag"
-          onClick={() => onDelete(asset)}
+          onClick={() => {
+            markDeleting()
+            onDelete(asset)
+          }}
           disabled={isDeleting}
           aria-label={`Delete ${asset.title}`}
         >
