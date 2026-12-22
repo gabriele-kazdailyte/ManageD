@@ -6,7 +6,7 @@ import './EditableTable.css'
 
 type EditableTableProps = {
   table: EditableTableData
-  zoom?: number
+  getZoom?: () => number
   formatting: { onFontSizeChange?: (fontSize: number) => void }
   structure: {
     onAddColumn: () => void
@@ -23,7 +23,7 @@ type EditableTableProps = {
 
 function EditableTable(props: EditableTableProps) {
   const fontSize = props.table.fontSize ?? 12
-  const { columnWidths, rowHeights, beginColumnResize, beginRowResize } = useTableResize(props.zoom)
+  const { columnWidths, rowHeights, beginColumnResize, beginRowResize } = useTableResize(props.getZoom)
 
   return (
     <div className="editable-table">

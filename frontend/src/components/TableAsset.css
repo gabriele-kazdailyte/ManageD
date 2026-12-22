@@ -108,7 +108,8 @@
 }
 
 .table-asset__editor .editable-table__grid input {
-  height: 26px;
+  height: 2em;
+  min-height: 26px;
   padding: 0 6px;
   font-size: var(--table-font-size, 12pt);
 }

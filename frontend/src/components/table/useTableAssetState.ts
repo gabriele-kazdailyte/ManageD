@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type SetStateAction } from 'react'
 import type { AssetDelta, AssetSnapshot } from '../../api/assets'
 import type { EditableTableData } from '../editableTableModel'
 import { parseEditableTableContent, serializeEditableTable } from './editableTableSerialization'
@@ -11,6 +11,14 @@ export function useTableAssetState(
   const [table, setTable] = useState(() => parseEditableTableContent(asset.noteContent))
   const tableRef = useRef(table)
   const tableDirtyRef = useRef(false)
+  const saveTimeoutRef = useRef<number | null>(null)
+  const assetRef = useRef(asset)
+  const onUpdateRef = useRef(onUpdate)
+
+  useEffect(() => {
+    assetRef.current = asset
+    onUpdateRef.current = onUpdate
+  }, [asset, onUpdate])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -23,12 +31,26 @@ export function useTableAssetState(
     return () => window.clearTimeout(timeout)
   }, [asset.noteContent])
 
-  const update = (next: EditableTableData) => {
+  useEffect(() => () => {
+    if (saveTimeoutRef.current !== null) {
+      window.clearTimeout(saveTimeoutRef.current)
+      onUpdateRef.current(assetRef.current, { noteContent: serializeEditableTable(tableRef.current) })
+    }
+  }, [])
+
+  const update = (updateAction: SetStateAction<EditableTableData>) => {
+    const next = typeof updateAction === 'function'
+      ? updateAction(tableRef.current)
+      : updateAction
     tableDirtyRef.current = true
     tableRef.current = next
     setTable(next)
     onTableChange?.(next)
-    onUpdate(asset, { noteContent: serializeEditableTable(next) })
+    if (saveTimeoutRef.current !== null) window.clearTimeout(saveTimeoutRef.current)
+    saveTimeoutRef.current = window.setTimeout(() => {
+      saveTimeoutRef.current = null
+      onUpdate(asset, { noteContent: serializeEditableTable(next) })
+    }, 500)
   }
 
   return { table, update }
