@@ -1,6 +1,5 @@
 import type { Node } from '@xyflow/react'
 import type { AssetDelta, AssetSnapshot } from '../../api/assets'
-import { getAssetCardDefinition } from '../assetRegistry'
 
 export type AssetNodeData = {
   asset: AssetSnapshot
@@ -23,6 +22,11 @@ export function handleBeforeDelete(toDelete: AssetNode[], onDelete: (asset: Asse
 export const MIN_CARD_WIDTH = 200
 export const MIN_CARD_HEIGHT = 160
 export const MAX_CARD_SIZE = 1200
+// A flow chart needs room for its preview and for the Edit button beside its title.
+export const MIN_FLOWCHART_WIDTH = 280
+export const MIN_FLOWCHART_HEIGHT = 200
+export type CardSize = { width: number; height: number }
+const DEFAULT_MIN_SIZE: CardSize = { width: MIN_CARD_WIDTH, height: MIN_CARD_HEIGHT }
 
 const GRID_COLUMNS = 3
 const GRID_SPACING = 280
@@ -51,6 +55,8 @@ export function assetsToNodes(
   deletingIds: ReadonlySet<string>,
   previous: readonly AssetNode[] = [],
   openEditorAssetId: string | null = null,
+  // The smallest a card of this type may be, per type. The registry knows it; passed in because it imports this file.
+  minSizeOf: (templateType: AssetSnapshot['templateType']) => CardSize = () => DEFAULT_MIN_SIZE,
 ): AssetNode[] {
   const slots = fallbackSlots(assets)
   const previousById = new Map(previous.map((node) => [node.id, node]))
@@ -66,11 +72,13 @@ export function assetsToNodes(
     const position = isBeingChanged && before ? before.position : (savedPosition ?? slots.get(asset.id) ?? { x: 0, y: 0 })
 
     const isDeleting = deletingIds.has(asset.id)
-    const type = getAssetCardDefinition(asset.templateType).nodeType
+    const type = asset.templateType
 
     // 0 means auto size: no width/height, so the card sizes itself.
-    const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? asset.sizeX : undefined
-    const height = isBeingChanged && before ? before.height : asset.sizeY > 0 ? asset.sizeY : undefined
+    // A saved size below the card's minimum (a flow chart saved smaller than it may be now) is raised to it.
+    const min = minSizeOf(type)
+    const width = isBeingChanged && before ? before.width : asset.sizeX > 0 ? Math.max(asset.sizeX, min.width) : undefined
+    const height = isBeingChanged && before ? before.height : asset.sizeY > 0 ? Math.max(asset.sizeY, min.height) : undefined
     const zIndex = asset.zPos
 
     // Reuse the previous node object when nothing changed, so React Flow and the node components can skip work.

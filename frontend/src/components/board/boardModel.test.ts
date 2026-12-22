@@ -25,7 +25,7 @@ describe('assetsToNodes', () => {
       asset('b', { templateType: 'Note', x: 7, y: 8 }),
       asset('c', { templateType: 'FlowChart', x: 9, y: 10 }),
     ], new Set(['b']))
-    expect(nodes.map((n) => [n.id, n.type])).toEqual([['a', 'todo'], ['b', 'note'], ['c', 'flowChart']])
+    expect(nodes.map((n) => [n.id, n.type])).toEqual([['a', 'Todo'], ['b', 'Note'], ['c', 'FlowChart']])
     expect(nodes[0].position).toEqual({ x: 5, y: 6 })
     expect(nodes[0].dragHandle).toBe('.asset-drag-handle')
     expect(nodes[0].data.isDeleting).toBe(false)
@@ -143,6 +143,24 @@ describe('size and z-order', () => {
     const resizing: AssetNode = { ...first[0], width: 450, height: 380, resizing: true }
     const [node] = assetsToNodes([asset('a', { sizeX: 300, sizeY: 200, zPos: 1 })], none, [resizing])
     expect([node.width, node.height, node.resizing]).toEqual([450, 380, true])
+  })
+})
+
+describe('minimum card size', () => {
+  it('raises a card saved smaller than the minimum the caller gives for its type, and leaves a big enough one alone', () => {
+    const [small, big] = assetsToNodes(
+      [asset('a', { templateType: 'FlowChart', sizeX: 100, sizeY: 90 }), asset('b', { templateType: 'FlowChart', sizeX: 500, sizeY: 400 })],
+      new Set(),
+      [],
+      null,
+      (type) => (type === 'FlowChart' ? { width: 280, height: 200 } : { width: 200, height: 160 }),
+    )
+    expect([small.width, small.height]).toEqual([280, 200])
+    expect([big.width, big.height]).toEqual([500, 400])
+  })
+  it('uses the default minimum when the caller gives none', () => {
+    const [node] = assetsToNodes([asset('a', { sizeX: 100, sizeY: 90 })], new Set())
+    expect([node.width, node.height]).toEqual([200, 160])
   })
 })
 

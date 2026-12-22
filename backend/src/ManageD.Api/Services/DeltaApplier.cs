@@ -7,7 +7,6 @@ namespace ManageD.Api.Services;
 public static class DeltaApplier
 {
     public const int MaxTextLength = 200;
-    public const int MaxTitleLength = 200;
     public const float MinSize = 160;
     public const float MaxSize = 1200;
 
@@ -169,9 +168,9 @@ public static class DeltaApplier
         float? sizeX,
         float? sizeY)
     {
-        if (x is float xValue && !float.IsFinite(xValue) || y is float yValue && !float.IsFinite(yValue))
+        if (AssetRules.PositionError(x, y) is { } positionError)
         {
-            throw new InvalidDeltaException("Asset coordinates must be finite numbers.");
+            throw new InvalidDeltaException(positionError);
         }
 
         ValidateSize(sizeX, "width");
@@ -180,7 +179,7 @@ public static class DeltaApplier
         var templateDefinition = TemplateTypeDefinition.For(asset.TemplateType);
         if (!templateDefinition.SupportsItems && (added.Count > 0 || updated.Count > 0))
         {
-            throw new InvalidDeltaException("Only to-do lists can be updated with items.");
+            throw new InvalidDeltaException("This card type can't have to-do items.");
         }
 
         if (noteContent is not null)
@@ -188,6 +187,7 @@ public static class DeltaApplier
             if (!templateDefinition.SupportsContent)
             {
                 throw new InvalidDeltaException("Only sticky notes, flow charts and tables can be updated with note content.");
+                throw new InvalidDeltaException("This card type has no text content.");
             }
 
             var maxLength = templateDefinition.MaxContentLength;
@@ -197,18 +197,9 @@ public static class DeltaApplier
             }
         }
 
-        if (title is not null)
+        if (title is not null && AssetRules.TitleError(title) is { } titleError)
         {
-            var trimmedTitle = title.Trim();
-            if (trimmedTitle.Length == 0)
-            {
-                throw new InvalidDeltaException("Title can't be empty.");
-            }
-
-            if (trimmedTitle.Length > MaxTitleLength)
-            {
-                throw new InvalidDeltaException($"Title can't be longer than {MaxTitleLength} characters.");
-            }
+            throw new InvalidDeltaException(titleError);
         }
 
         var seen = new HashSet<Guid>();

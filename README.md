@@ -195,6 +195,8 @@ The UI is built with [Mantine](https://mantine.dev) (components, popovers, dialo
 
 If no data arrives, check that your computer's clock is correct. Grafana can reject data with old timestamps.
 
+**Live site:** the deployed app sends to Grafana Cloud too, through the same three `OTEL_` values set as App Service settings (see [docs/deployment.md](docs/deployment.md)). Its logs show up in Grafana as well, for example who created or deleted a workspace, added a member, or joined a board. Don't run the `grafana` profile locally at the same time, or your computer's numbers mix with the live site's.
+
 ### Tests and Coverage Report
 
 Run from the repository root. Each command works unchanged in PowerShell, cmd and bash.

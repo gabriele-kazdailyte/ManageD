@@ -2,7 +2,7 @@ using System.Diagnostics.Metrics;
 
 namespace ManageD.Api.Services;
 
-public sealed class AppMetrics
+public sealed class AppMetrics : IAppMetrics
 {
     public const string MeterName = "ManageD.Api";
 

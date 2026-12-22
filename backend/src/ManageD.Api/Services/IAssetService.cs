@@ -9,7 +9,7 @@ public interface IAssetService
         string title,
         Guid workspaceId,
         TemplateType templateType = TemplateType.Todo,
-        IReadOnlyList<string>? initialItems = null,
+        string? presetName = null,
         float x = 0,
         float y = 0,
         CancellationToken cancellationToken = default);

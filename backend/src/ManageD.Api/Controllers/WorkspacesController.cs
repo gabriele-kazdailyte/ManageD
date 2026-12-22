@@ -1,25 +1,9 @@
-using System.ComponentModel.DataAnnotations;
 using ManageD.Api.Common;
-using ManageD.Api.Models;
+using ManageD.Api.Dtos;
 using ManageD.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ManageD.Api.Controllers;
-
-public class CreateWorkspaceRequest
-{
-    [Required]
-    [MaxLength(100)]
-    public string Name { get; set; } = string.Empty;
-}
-
-public class AddMemberRequest
-{
-    // Only length-checked, like login: an unknown username gets a 404 from the service.
-    [Required]
-    [MaxLength(User.UsernameMaxLength)]
-    public string Username { get; set; } = string.Empty;
-}
 
 [ApiController]
 [Route("api/workspaces")]
